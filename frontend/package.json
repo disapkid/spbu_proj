@@ -1,0 +1,13 @@
+{
+  "name": "spbu-frontend",
+  "private": true,
+  "scripts": {
+    "build": "tsc && node copy-static.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test"
+  },
+  "type": "module",
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
