@@ -1,7 +1,7 @@
 import { statusLabels } from "./application-status.js";
 
 export const layout = `
-<div class="app-shell">
+<div class="app-shell" id="application-shell" hidden>
   <!-- Sidebar -->
   <aside class="sidebar" aria-label="Основная навигация">
     <div class="sidebar-top">
@@ -99,6 +99,10 @@ export const layout = `
             </button>
           </div>
           <div class="story-timeline" id="story-timeline"></div>
+          <div class="story-documents" id="story-documents" hidden>
+            <h2>Подтверждающие документы</h2>
+            <ul id="story-document-list"></ul>
+          </div>
         </div>
       </section>
 
@@ -123,19 +127,21 @@ export const layout = `
             </div>
 
             <div class="field">
-              <label for="app-email">Рабочая почта</label>
-              <input id="app-email" name="email" type="email" required>
-            </div>
-
-            <div class="field">
               <label for="app-summary">Краткое описание</label>
               <textarea id="app-summary" name="summary" placeholder="Опишите проект, сроки и необходимые ресурсы." required></textarea>
             </div>
 
-            <label class="consent-row">
-              <input id="app-confirmation" type="checkbox" required checked>
-              Подтверждаю, что подаю заявку на рассмотрение в университете.
-            </label>
+            <fieldset class="attachment-field" id="attachment-field">
+              <legend>Подтверждающие документы</legend>
+              <div class="drop-zone" id="document-drop-zone">
+                <p id="document-drop-hint">Перетащите файлы сюда</p>
+                <button class="pill pill-outline pill-sm" id="choose-documents" type="button" aria-describedby="document-drop-hint">
+                  Выбрать файлы
+                </button>
+                <input id="application-documents" name="documents" type="file" multiple hidden>
+              </div>
+              <ul class="attachment-list" id="attachment-list" aria-live="polite"></ul>
+            </fieldset>
             <p class="form-error" id="application-error" role="alert" hidden></p>
           </div>
         </form>

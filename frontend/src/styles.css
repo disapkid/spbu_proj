@@ -561,8 +561,17 @@ html, body {
 }
 
 /* Application Form View */
+#view-form .eyebrow {
+  /* Match the visible first letters to the card border. */
+  text-indent: -0.05em;
+}
+
+#heading-form {
+  text-indent: -0.1em;
+}
+
 .form-card {
-  max-width: 580px;
+  max-width: 754px;
   background: var(--bg-page);
   border: 1px solid var(--line-field);
 }
@@ -639,19 +648,82 @@ html, body {
   border-color: var(--ink-black);
 }
 
-.consent-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--ink-muted);
-  padding-top: 4px;
+.attachment-field {
+  min-width: 0;
+  border: 0;
 }
 
-.consent-row input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
-  accent-color: var(--ink-black);
+.attachment-field legend {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 12px;
+  border: 1px dashed var(--ink-subtle);
+  background: var(--bg-bar);
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.drop-zone p {
+  align-self: stretch;
+  text-align: center;
+}
+
+.drop-zone.is-dragging {
+  border-color: var(--ink-black);
+  background: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+.attachment-list {
+  list-style: none;
+}
+
+.attachment-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-row);
+}
+
+.attachment-list span,
+.story-documents li {
+  overflow-wrap: anywhere;
+}
+
+.attachment-remove {
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.story-documents {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-row);
+}
+
+.story-documents h2,
+.story-documents ul {
+  font-size: 13px;
+}
+
+.story-documents ul {
+  padding-left: 20px;
 }
 
 /* Private Account View */
@@ -806,6 +878,161 @@ html, body {
 .toast.show {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Sign-in and HTTP error previews */
+.app-shell[hidden],
+.portal-shell[hidden] {
+  display: none;
+}
+
+.portal-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-canvas);
+}
+
+.portal-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.portal-brand .monogram {
+  padding-inline-end: 16px;
+  border-inline-end: 1px solid var(--line-sidebar);
+}
+
+.portal-stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 40px 24px;
+}
+
+.portal-auth {
+  width: min(100%, 480px);
+}
+
+.portal-heading {
+  margin-bottom: 16px;
+}
+
+.portal-note,
+.portal-footer {
+  color: var(--ink-muted);
+}
+
+.portal-field-head,
+.portal-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.portal-password {
+  position: relative;
+}
+
+.portal-password input {
+  padding-inline-end: 88px;
+}
+
+.portal-text-button {
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-dash);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.portal-password .portal-text-button {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.portal-sso {
+  align-self: center;
+}
+
+.portal-registration-actions .pill {
+  width: 100%;
+}
+
+.portal-registration-actions .portal-note:not(:empty) {
+  margin-top: 12px;
+}
+
+.portal-login-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.portal-error {
+  width: min(100%, 640px);
+}
+
+.portal-code {
+  font-family: ui-monospace, monospace;
+}
+
+.portal-error-banner .portal-code {
+  font-size: clamp(48px, 10vw, 64px);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.portal-tag-error {
+  background: #f9e4e4;
+  color: #8a2323;
+}
+
+.portal-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.portal-footer {
+  padding: 16px 36px;
+  border-top: 1px solid var(--line-light);
+  background: var(--bg-page);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .portal-topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 14px;
+  }
+
+  .portal-stage {
+    padding: 28px 16px;
+  }
+
+  .portal-stage .form-bar,
+  .portal-stage .form-body,
+  .portal-footer {
+    padding-inline: 20px;
+  }
+
+  .portal-error-actions .pill {
+    width: 100%;
+  }
 }
 
 @keyframes rowIn {

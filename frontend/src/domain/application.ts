@@ -15,10 +15,5 @@ export interface Application {
   date: string;
   summary: string;
   story: StoryStep[];
-}
-
-export interface ApplicationDraft {
-  title: string;
-  email: string;
-  summary: string;
+  documents?: readonly { name: string; size: number }[];
 }

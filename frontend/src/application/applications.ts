@@ -1,4 +1,10 @@
-import type { Application, ApplicationDraft } from "../domain/application.js";
+import type { Application } from "../domain/application.js";
+
+export interface ApplicationDraft {
+  title: string;
+  summary: string;
+  documents: readonly File[];
+}
 
 export interface ApplicationRepository {
   list(): Promise<readonly Application[]>;
@@ -10,8 +16,8 @@ export function createApplicationUseCases(repository: ApplicationRepository) {
     list: () => repository.list(),
     submit: (draft: ApplicationDraft) => repository.create({
       title: draft.title.trim(),
-      email: draft.email.trim(),
       summary: draft.summary.trim(),
+      documents: draft.documents,
     }),
   };
 }

@@ -1,0 +1,475 @@
+openapi: 3.0.3
+info:
+  title: API заявок на премирование
+  version: 1.0.0
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      operationId: register
+      summary: Зарегистрировать учётную запись
+      description: После регистрации пользователь входит через POST /auth/login. Подтверждение почты не требуется.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Учётная запись и профиль созданы.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          $ref: '#/components/responses/InvalidRegistrationData'
+        '409':
+          $ref: '#/components/responses/LoginTaken'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/check-login:
+    get:
+      operationId: check_login
+      summary: Проверить доступность логина
+      description: Проверка не резервирует логин.
+      security: []
+      parameters:
+        - name: login
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/AccountLogin'
+      responses:
+        '204':
+          description: Логин свободен.
+        '400':
+          $ref: '#/components/responses/InvalidRegistrationData'
+        '409':
+          $ref: '#/components/responses/LoginTaken'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /auth/login:
+    post:
+      operationId: login
+      summary: Войти по логину и паролю
+      description: Новый вход заменяет предыдущий токен пользователя.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Временный токен на семь суток.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Некорректный логин или пароль в запросе.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Неверный логин или пароль.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /applications:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: get_application_list
+      summary: Получить список своих заявок
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          allowEmptyValue: true
+          description: Пустое значение (?filter=) возвращает все заявки пользователя. Остальные значения отбирают заявки по статусу.
+          schema:
+            type: string
+            enum: ['', approved, submitted, on_work]
+      responses:
+        '200':
+          description: Список заявок. Если подходящих заявок нет, возвращается пустой массив.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+              examples:
+                empty:
+                  summary: Нет подходящих заявок
+                  value: []
+        '400':
+          description: Некорректный фильтр либо отсутствующий или некорректный userId.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/UserIdForbidden'
+        '404':
+          description: Обязательный query-параметр filter отсутствует.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: put_application
+      summary: Создать заявку на премирование
+      description: Клиент проверяет поля формы перед отправкой. Сервер проверяет данные и присваивает новой заявке номер и статус submitted.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+      responses:
+        '200':
+          description: Созданная заявка.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/InvalidApplicationData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/UserIdForbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /applications/{applicationNumber}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    patch:
+      operationId: patch_application
+      summary: Отредактировать свою заявку
+      description: В JSON передаются поля, которые нужно изменить. Пропущенные поля сохраняют прежние значения.
+      parameters:
+        - name: applicationNumber
+          in: path
+          required: true
+          description: Номер заявки из поля id.
+          schema:
+            $ref: '#/components/schemas/ApplicationNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationPatch'
+            example:
+              summary: Уточнено описание работы.
+      responses:
+        '200':
+          description: Обновлённая заявка.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          description: Некорректный номер заявки, данные для обновления либо отсутствующий или некорректный userId.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/UserIdForbidden'
+        '404':
+          description: Заявка с указанным номером отсутствует среди заявок пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /personal-data:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: get_personal_data
+      summary: Получить данные личного кабинета
+      responses:
+        '200':
+          description: Профиль пользователя с указанным userId.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FacultyProfile'
+        '400':
+          description: Обязательный параметр userId отсутствует или некорректен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/UserIdForbidden'
+        '404':
+          description: Пользователь с указанным userId не найден.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  parameters:
+    UserId:
+      name: userId
+      in: query
+      required: true
+      description: Идентификатор пользователя из FacultyProfile.id. Сервер сверяет его с идентификатором пользователя, которому выдан Bearer-токен.
+      schema:
+        type: string
+        minLength: 1
+        pattern: '\S'
+  securitySchemes:
+    bearerAuth:
+      description: Временный токен из ответа POST /auth/login.
+      type: http
+      scheme: bearer
+  responses:
+    LoginTaken:
+      description: Такой логин уже зарегистрирован.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InvalidRegistrationData:
+      description: Некорректные поля запроса.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UserIdForbidden:
+      description: Указанный userId не совпадает с идентификатором пользователя из токена.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Токен авторизации отсутствует, недействителен или просрочен.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InvalidApplicationData:
+      description: Некорректные поля заявки, прикреплённые документы либо отсутствующий или некорректный userId.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Внутренняя ошибка сервера.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    AccountLogin:
+      type: string
+      minLength: 1
+      description: Логин с учётом регистра. Крайние пробелы удаляются.
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [login, password, name, surname, email]
+      properties:
+        login:
+          $ref: '#/components/schemas/AccountLogin'
+        password:
+          type: string
+          minLength: 8
+          format: password
+          description: Минимум 8 символов и максимум 72 байта.
+        name:
+          type: string
+          minLength: 1
+        surname:
+          type: string
+          minLength: 1
+        email:
+          $ref: '#/components/schemas/NotificationEmail'
+    RegisterResponse:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: string
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+          format: password
+    LoginResponse:
+      type: object
+      required: [userId, token, expiresAt]
+      properties:
+        userId:
+          type: string
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+    ApplicationNumber:
+      type: integer
+      format: int64
+      minimum: 1
+    ApplicationStatus:
+      type: string
+      enum: [approved, submitted, on_work]
+    ApplicationTitle:
+      type: string
+      minLength: 1
+      pattern: '\S'
+      description: Название заявки.
+    NotificationEmail:
+      type: string
+      format: email
+      description: Почта профиля для уведомлений о статусе заявок.
+    ApplicationSummary:
+      type: string
+      minLength: 1
+      pattern: '\S'
+      description: Краткое описание заявки.
+    ApplicationCreate:
+      type: object
+      required: [title, summary]
+      properties:
+        title:
+          $ref: '#/components/schemas/ApplicationTitle'
+        summary:
+          $ref: '#/components/schemas/ApplicationSummary'
+        documents:
+          type: array
+          description: |
+            Подтверждающие документы в форматах PDF, PNG и JPEG.
+            Каждый файл передаётся отдельной частью формы с именем documents.
+            Размер файла должен быть больше 0 и не превышать 10 МиБ.
+            Суммарный размер файлов не должен превышать 25 МиБ.
+          items:
+            type: string
+            format: binary
+    ApplicationPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        title:
+          $ref: '#/components/schemas/ApplicationTitle'
+        summary:
+          $ref: '#/components/schemas/ApplicationSummary'
+    Application:
+      type: object
+      required: [id, title, department, status, date, summary, story, documents]
+      properties:
+        id:
+          $ref: '#/components/schemas/ApplicationNumber'
+        title:
+          $ref: '#/components/schemas/ApplicationTitle'
+        department:
+          type: string
+          description: Текущая кафедра автора заявки из его профиля.
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        date:
+          type: string
+          format: date
+          description: Дата подачи заявки.
+        summary:
+          $ref: '#/components/schemas/ApplicationSummary'
+        story:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationStoryStep'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationDocument'
+    ApplicationStoryStep:
+      type: object
+      required: [date, label, note, done]
+      properties:
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: Дата этапа. Для этапа без установленной даты возвращается null.
+        label:
+          type: string
+        note:
+          type: string
+        done:
+          type: boolean
+    ApplicationDocument:
+      type: object
+      required: [name, size]
+      properties:
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Размер файла в байтах.
+    FacultyProfile:
+      type: object
+      required: [id, name, initials, email, department, role, term]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        initials:
+          type: string
+        email:
+          $ref: '#/components/schemas/NotificationEmail'
+        department:
+          type: string
+        role:
+          type: string
+        term:
+          type: string
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: Описание ошибки для клиента.

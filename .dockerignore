@@ -1,0 +1,14 @@
+**
+!DockerFile
+!backend/
+!backend/go.mod
+!backend/go.sum
+!backend/cmd/
+!backend/cmd/app/
+!backend/cmd/app/**
+!backend/internal/
+!backend/internal/**
+!backend/migrations/
+!backend/migrations/**
+!docker/
+!docker/start-api.sh

@@ -17,12 +17,14 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
   const storyTitle = getElement("story-title", HTMLDivElement);
   const storySummary = getElement("story-sub", HTMLDivElement);
   const storyTimeline = getElement("story-timeline", HTMLDivElement);
+  const storyDocuments = getElement("story-documents", HTMLDivElement);
+  const storyDocumentList = getElement("story-document-list", HTMLUListElement);
   const closeStoryButton = getElement("close-story", HTMLButtonElement);
 
   let applications: Application[] = [];
   let activeFilter: Filter = "all";
   let selectedId: number | null = null;
-  const filterButtons = document.querySelectorAll<HTMLButtonElement>(".filter-chip");
+  const filterButtons = document.querySelectorAll<HTMLButtonElement>("[data-filter]");
 
   function renderMessage(message: string): HTMLTableCellElement {
     tbody.replaceChildren();
@@ -139,6 +141,13 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
     selectedId = application.id;
     storyTitle.textContent = application.title;
     storySummary.textContent = application.summary;
+    const documents = application.documents ?? [];
+    storyDocumentList.replaceChildren(...documents.map((documentInfo) => {
+      const item = document.createElement("li");
+      item.textContent = documentInfo.name;
+      return item;
+    }));
+    storyDocuments.hidden = documents.length === 0;
     storyTimeline.replaceChildren(...application.story.map((step) => {
       const element = document.createElement("div");
       element.className = "story-step";

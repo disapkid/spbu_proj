@@ -1,0 +1,27 @@
+FROM golang:1.27.5-trixie AS build
+
+WORKDIR /src
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/ ./
+RUN CGO_ENABLED=1 go build -trimpath -o /out/spbu-api ./cmd/app
+
+FROM ghcr.io/pressly/goose:v3.30.2 AS migrations
+
+FROM debian:trixie-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl sqlite3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o 10001 -g 10001 /var/lib/spbu
+
+COPY --from=build /out/spbu-api /usr/local/bin/spbu-api
+COPY --from=migrations /usr/local/bin/goose /usr/local/bin/goose
+COPY backend/migrations/ /app/migrations/
+COPY docker/start-api.sh /usr/local/bin/start-api
+
+ENV APP_HTTP_ADDR=0.0.0.0:8080 \
+    APP_SQLITE_PATH=/var/lib/spbu/app.db
+USER 10001:10001
+EXPOSE 8080
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/start-api"]

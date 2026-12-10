@@ -26,6 +26,7 @@ export function createInMemoryApplicationRepository(
         status: "Submitted",
         date: today,
         summary: draft.summary,
+        documents: [...draft.documents],
         story: [
           { date: today, label: "Заявка подана", note: `Автор заявки — ${profile.name}`, done: true },
           { date: "Ожидается", label: "Рассмотрение комиссией", note: "Заявка в очереди на рассмотрение", done: false },

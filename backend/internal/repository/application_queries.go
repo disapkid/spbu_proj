@@ -1,0 +1,68 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"spbu_proj/internal/domain/model"
+)
+
+const selectApplications = `
+	SELECT a.id, a.title, a.description, u.department, a.status, date(a.created_at),
+	       d.original_name, d.size_bytes
+	FROM applications a
+	JOIN user_data u ON u.user_id = a.user_id
+	LEFT JOIN application_documents d ON d.application_id = a.id
+	WHERE a.user_id = ?`
+
+type querier interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func readApplications(ctx context.Context, db querier, query string, args ...any) ([]model.Application, error) {
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := make([]model.Application, 0)
+	for rows.Next() {
+		var a model.Application
+		var date string
+		var name sql.NullString
+		var size sql.NullInt64
+		if err := rows.Scan(&a.ID, &a.Title, &a.Summary, &a.Department, &a.Status,
+			&date, &name, &size); err != nil {
+			return nil, err
+		}
+		if len(result) == 0 || result[len(result)-1].ID != a.ID {
+			a.Date, err = time.Parse(time.DateOnly, date)
+			if err != nil {
+				return nil, fmt.Errorf("parse application date: %w", err)
+			}
+			result = append(result, a)
+		}
+		if name.Valid {
+			last := &result[len(result)-1]
+			last.Documents = append(last.Documents, model.Document{Name: name.String, Size: size.Int64})
+		}
+	}
+	return result, rows.Err()
+}
+
+func readAndCommit(ctx context.Context, tx *sql.Tx, userID string, id int64) (model.Application, error) {
+	applications, err := readApplications(ctx, tx, selectApplications+" AND a.id = ? ORDER BY d.id", userID, id)
+	if err != nil {
+		return model.Application{}, err
+	}
+	if len(applications) == 0 {
+		return model.Application{}, fmt.Errorf("application %d disappeared during write", id)
+	}
+	if err := tx.Commit(); err != nil {
+		return model.Application{}, err
+	}
+	return applications[0], nil
+}
