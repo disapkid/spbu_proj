@@ -24,7 +24,9 @@ func (UnimplementedHandler) CheckLogin(ctx context.Context, params CheckLoginPar
 
 // GetApplicationList implements get_application_list operation.
 //
-// Получить список своих заявок.
+// Для роли teacher возвращаются только заявки
+// пользователя (требуется userId), для роли admin — все
+// заявки (userId не требуется, роль проверяется в профиле).
 //
 // GET /applications
 func (UnimplementedHandler) GetApplicationList(ctx context.Context, params GetApplicationListParams) (r GetApplicationListRes, _ error) {
@@ -49,6 +51,17 @@ func (UnimplementedHandler) Login(ctx context.Context, req *LoginRequest) (r Log
 	return r, ht.ErrNotImplemented
 }
 
+// PatchAdminApplicationStatus implements patch_admin_application_status operation.
+//
+// Доступно пользователю с ролью admin в профиле
+// (идентификатор определяется по Bearer-токену). Статус
+// заявки можно переводить только вперёд.
+//
+// PATCH /admin/applications/{applicationNumber}/status
+func (UnimplementedHandler) PatchAdminApplicationStatus(ctx context.Context, req *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (r PatchAdminApplicationStatusRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PatchApplication implements patch_application operation.
 //
 // В JSON передаются поля, которые нужно изменить.
@@ -67,6 +80,15 @@ func (UnimplementedHandler) PatchApplication(ctx context.Context, req *Applicati
 //
 // PUT /applications
 func (UnimplementedHandler) PutApplication(ctx context.Context, req *ApplicationCreateMultipart, params PutApplicationParams) (r PutApplicationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutAvatar implements put_avatar operation.
+//
+// Установить или заменить аватар в личном кабинете.
+//
+// PUT /personal-data/avatar
+func (UnimplementedHandler) PutAvatar(ctx context.Context, req *PutAvatarReq, params PutAvatarParams) (r PutAvatarRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

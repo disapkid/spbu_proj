@@ -36,7 +36,9 @@ type Invoker interface {
 	CheckLogin(ctx context.Context, params CheckLoginParams) (CheckLoginRes, error)
 	// GetApplicationList invokes get_application_list operation.
 	//
-	// Получить список своих заявок.
+	// Для роли teacher возвращаются только заявки
+	// пользователя (требуется userId), для роли admin — все
+	// заявки (userId не требуется, роль проверяется в профиле).
 	//
 	// GET /applications
 	GetApplicationList(ctx context.Context, params GetApplicationListParams) (GetApplicationListRes, error)
@@ -52,6 +54,14 @@ type Invoker interface {
 	//
 	// POST /auth/login
 	Login(ctx context.Context, request *LoginRequest) (LoginRes, error)
+	// PatchAdminApplicationStatus invokes patch_admin_application_status operation.
+	//
+	// Доступно пользователю с ролью admin в профиле
+	// (идентификатор определяется по Bearer-токену). Статус
+	// заявки можно переводить только вперёд.
+	//
+	// PATCH /admin/applications/{applicationNumber}/status
+	PatchAdminApplicationStatus(ctx context.Context, request *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (PatchAdminApplicationStatusRes, error)
 	// PatchApplication invokes patch_application operation.
 	//
 	// В JSON передаются поля, которые нужно изменить.
@@ -67,6 +77,12 @@ type Invoker interface {
 	//
 	// PUT /applications
 	PutApplication(ctx context.Context, request *ApplicationCreateMultipart, params PutApplicationParams) (PutApplicationRes, error)
+	// PutAvatar invokes put_avatar operation.
+	//
+	// Установить или заменить аватар в личном кабинете.
+	//
+	// PUT /personal-data/avatar
+	PutAvatar(ctx context.Context, request *PutAvatarReq, params PutAvatarParams) (PutAvatarRes, error)
 	// Register invokes register operation.
 	//
 	// После регистрации пользователь входит через POST
@@ -217,7 +233,9 @@ func (c *Client) sendCheckLogin(ctx context.Context, params CheckLoginParams) (r
 
 // GetApplicationList invokes get_application_list operation.
 //
-// Получить список своих заявок.
+// Для роли teacher возвращаются только заявки
+// пользователя (требуется userId), для роли admin — все
+// заявки (userId не требуется, роль проверяется в профиле).
 //
 // GET /applications
 func (c *Client) GetApplicationList(ctx context.Context, params GetApplicationListParams) (GetApplicationListRes, error) {
@@ -269,6 +287,23 @@ func (c *Client) sendGetApplicationList(ctx context.Context, params GetApplicati
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
 	{
+		// Encode "userId" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "userId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.UserId.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
 		// Encode "filter" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "filter",
@@ -282,26 +317,26 @@ func (c *Client) sendGetApplicationList(ctx context.Context, params GetApplicati
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
-	{
-		// Encode "userId" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "userId",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.UserId))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "X-User-Role",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(string(params.XUserRole)))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
 	}
 
 	{
@@ -546,6 +581,139 @@ func (c *Client) sendLogin(ctx context.Context, request *LoginRequest) (res Logi
 
 	stage = "DecodeResponse"
 	result, err := decodeLoginResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// PatchAdminApplicationStatus invokes patch_admin_application_status operation.
+//
+// Доступно пользователю с ролью admin в профиле
+// (идентификатор определяется по Bearer-токену). Статус
+// заявки можно переводить только вперёд.
+//
+// PATCH /admin/applications/{applicationNumber}/status
+func (c *Client) PatchAdminApplicationStatus(ctx context.Context, request *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (PatchAdminApplicationStatusRes, error) {
+	res, err := c.sendPatchAdminApplicationStatus(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendPatchAdminApplicationStatus(ctx context.Context, request *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (res PatchAdminApplicationStatusRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("patch_admin_application_status"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/admin/applications/{applicationNumber}/status"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PatchAdminApplicationStatusOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/admin/applications/"
+	{
+		// Encode "applicationNumber" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "applicationNumber",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := int64(params.ApplicationNumber); true {
+				return e.EncodeValue(conv.Int64ToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/status"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePatchAdminApplicationStatusRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, PatchAdminApplicationStatusOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodePatchAdminApplicationStatusResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -824,6 +992,133 @@ func (c *Client) sendPutApplication(ctx context.Context, request *ApplicationCre
 
 	stage = "DecodeResponse"
 	result, err := decodePutApplicationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// PutAvatar invokes put_avatar operation.
+//
+// Установить или заменить аватар в личном кабинете.
+//
+// PUT /personal-data/avatar
+func (c *Client) PutAvatar(ctx context.Context, request *PutAvatarReq, params PutAvatarParams) (PutAvatarRes, error) {
+	res, err := c.sendPutAvatar(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendPutAvatar(ctx context.Context, request *PutAvatarReq, params PutAvatarParams) (res PutAvatarRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("put_avatar"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/personal-data/avatar"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PutAvatarOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/personal-data/avatar"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "userId" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "userId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.UserId))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePutAvatarRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, PutAvatarOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodePutAvatarResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

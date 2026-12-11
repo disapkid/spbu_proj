@@ -6,8 +6,23 @@ import (
 	"unicode/utf8"
 )
 
+type Role string
+
+const (
+	RoleAdmin   Role = "admin"
+	RoleTeacher Role = "teacher"
+)
+
+func (r Role) Valid() bool {
+	return r == RoleAdmin || r == RoleTeacher
+}
+
 type Profile struct {
 	ID, Name, Surname, NotificationEmail, Department, Role, Term string
+}
+
+func (p Profile) IsAdmin() bool {
+	return Role(p.Role) == RoleAdmin
 }
 
 func (p Profile) FullName() string {

@@ -1,4 +1,4 @@
-package get_personal_data_request
+package get_personal_data
 
 import (
 	"context"

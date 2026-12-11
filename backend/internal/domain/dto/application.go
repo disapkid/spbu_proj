@@ -43,6 +43,10 @@ func ApplicationFilter(filter gen.GetApplicationListFilter) model.Status {
 	return model.Status(filter)
 }
 
+func UserRole(role gen.UserRole) model.Role {
+	return model.Role(role)
+}
+
 func ApplicationCreate(req *gen.ApplicationCreateMultipart) (model.Fields, []model.Upload) {
 	uploads := make([]model.Upload, 0, len(req.Documents))
 	for _, doc := range req.Documents {
@@ -62,4 +66,8 @@ func ApplicationPatch(req *gen.ApplicationPatch, number gen.ApplicationNumber) (
 		changes.Summary = &summary
 	}
 	return int64(number), changes
+}
+
+func ApplicationStatusPatch(req *gen.ApplicationStatusPatch, number gen.ApplicationNumber) (int64, model.Status) {
+	return int64(number), model.Status(req.Status)
 }

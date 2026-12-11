@@ -1,4 +1,4 @@
-package session
+package login
 
 import (
 	"context"
@@ -17,7 +17,6 @@ import (
 type testRepository struct {
 	credentials func(context.Context, string) (string, string, error)
 	save        func(context.Context, string, string, string, time.Time) error
-	lookup      func(context.Context, string, time.Time) (string, error)
 }
 
 func (r testRepository) LoginCredentials(ctx context.Context, login string) (string, string, error) {
@@ -26,10 +25,6 @@ func (r testRepository) LoginCredentials(ctx context.Context, login string) (str
 
 func (r testRepository) SaveSession(ctx context.Context, userID, passwordHash, tokenHash string, expiresAt time.Time) error {
 	return r.save(ctx, userID, passwordHash, tokenHash, expiresAt)
-}
-
-func (r testRepository) SessionUserID(ctx context.Context, tokenHash string, now time.Time) (string, error) {
-	return r.lookup(ctx, tokenHash, now)
 }
 
 func TestLoginStoresTokenDigestAndExpiry(t *testing.T) {
@@ -108,47 +103,17 @@ func TestLoginReturnsNoSessionOnFailure(t *testing.T) {
 	}
 }
 
-func TestAuthenticateLooksUpTokenDigestAtCurrentTime(t *testing.T) {
-	for _, lookupError := range []error{nil, domainerrors.ErrUnauthorized} {
-		name := "active session"
-		if lookupError != nil {
-			name = "inactive session"
-		}
-		t.Run(name, func(t *testing.T) {
-			ctx := t.Context()
-			startedAt := time.Now()
-			wantUser := "u1"
-			if lookupError != nil {
-				wantUser = ""
-			}
-			repo := testRepository{lookup: func(gotCtx context.Context, tokenHash string, now time.Time) (string, error) {
-				if gotCtx != ctx || tokenHash != digest("token") || now.Before(startedAt) || now.After(time.Now()) {
-					t.Fatal("repository must receive the token digest and the current time")
-				}
-				return wantUser, lookupError
-			}}
-			got, err := New(repo).Authenticate(ctx, "token")
-			if got != wantUser || !errors.Is(err, lookupError) {
-				t.Fatalf("got user %q and error %v, want %q and %v", got, err, wantUser, lookupError)
-			}
-		})
-	}
-}
-
 func digest(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
 
-func TestCanceledSessionOperationsSkipRepository(t *testing.T) {
+func TestCanceledLoginSkipsRepository(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	uc := New(nil)
 	if _, err := uc.Login(ctx, "alice", "password"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("login: expected canceled context, got %v", err)
-	}
-	if _, err := uc.Authenticate(ctx, "token"); !errors.Is(err, context.Canceled) {
-		t.Fatalf("authenticate: expected canceled context, got %v", err)
 	}
 }
 

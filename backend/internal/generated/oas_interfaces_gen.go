@@ -17,12 +17,20 @@ type LoginRes interface {
 	loginRes()
 }
 
+type PatchAdminApplicationStatusRes interface {
+	patchAdminApplicationStatusRes()
+}
+
 type PatchApplicationRes interface {
 	patchApplicationRes()
 }
 
 type PutApplicationRes interface {
 	putApplicationRes()
+}
+
+type PutAvatarRes interface {
+	putAvatarRes()
 }
 
 type RegisterRes interface {

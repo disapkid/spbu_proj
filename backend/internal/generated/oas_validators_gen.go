@@ -265,9 +265,34 @@ func (s ApplicationStatus) Validate() error {
 		return nil
 	case "on_work":
 		return nil
+	case "rejected":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *ApplicationStatusPatch) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Status.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "status",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s ApplicationSummary) Validate() error {
@@ -342,6 +367,8 @@ func (s GetApplicationListFilter) Validate() error {
 	case "submitted":
 		return nil
 	case "on_work":
+		return nil
+	case "rejected":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -552,4 +579,15 @@ func (s *RegisterRequest) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s UserRole) Validate() error {
+	switch s {
+	case "admin":
+		return nil
+	case "teacher":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }

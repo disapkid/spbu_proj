@@ -6,11 +6,13 @@ package generated
 type OperationName = string
 
 const (
-	CheckLoginOperation         OperationName = "CheckLogin"
-	GetApplicationListOperation OperationName = "GetApplicationList"
-	GetPersonalDataOperation    OperationName = "GetPersonalData"
-	LoginOperation              OperationName = "Login"
-	PatchApplicationOperation   OperationName = "PatchApplication"
-	PutApplicationOperation     OperationName = "PutApplication"
-	RegisterOperation           OperationName = "Register"
+	CheckLoginOperation                  OperationName = "CheckLogin"
+	GetApplicationListOperation          OperationName = "GetApplicationList"
+	GetPersonalDataOperation             OperationName = "GetPersonalData"
+	LoginOperation                       OperationName = "Login"
+	PatchAdminApplicationStatusOperation OperationName = "PatchAdminApplicationStatus"
+	PatchApplicationOperation            OperationName = "PatchApplication"
+	PutApplicationOperation              OperationName = "PutApplication"
+	PutAvatarOperation                   OperationName = "PutAvatar"
+	RegisterOperation                    OperationName = "Register"
 )

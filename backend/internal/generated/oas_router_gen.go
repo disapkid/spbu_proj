@@ -73,6 +73,51 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				switch elem[0] {
+				case 'd': // Prefix: "dmin/applications/"
+
+					if l := len("dmin/applications/"); len(elem) >= l && elem[0:l] == "dmin/applications/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					// Param: "applicationNumber"
+					// Match until "/"
+					idx := strings.IndexByte(elem, '/')
+					if idx < 0 {
+						idx = len(elem)
+					}
+					args[0] = elem[:idx]
+					elem = elem[idx:]
+
+					if len(elem) == 0 {
+						break
+					}
+					switch elem[0] {
+					case '/': // Prefix: "/status"
+
+						if l := len("/status"); len(elem) >= l && elem[0:l] == "/status" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "PATCH":
+								s.handlePatchAdminApplicationStatusRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "PATCH")
+							}
+
+							return
+						}
+
+					}
+
 				case 'p': // Prefix: "pplications"
 
 					if l := len("pplications"); len(elem) >= l && elem[0:l] == "pplications" {
@@ -212,7 +257,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
 					switch r.Method {
 					case "GET":
 						s.handleGetPersonalDataRequest([0]string{}, elemIsEscaped, w, r)
@@ -221,6 +265,28 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}
 
 					return
+				}
+				switch elem[0] {
+				case '/': // Prefix: "/avatar"
+
+					if l := len("/avatar"); len(elem) >= l && elem[0:l] == "/avatar" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "PUT":
+							s.handlePutAvatarRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, "PUT")
+						}
+
+						return
+					}
+
 				}
 
 			}
@@ -335,6 +401,54 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					break
 				}
 				switch elem[0] {
+				case 'd': // Prefix: "dmin/applications/"
+
+					if l := len("dmin/applications/"); len(elem) >= l && elem[0:l] == "dmin/applications/" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					// Param: "applicationNumber"
+					// Match until "/"
+					idx := strings.IndexByte(elem, '/')
+					if idx < 0 {
+						idx = len(elem)
+					}
+					args[0] = elem[:idx]
+					elem = elem[idx:]
+
+					if len(elem) == 0 {
+						break
+					}
+					switch elem[0] {
+					case '/': // Prefix: "/status"
+
+						if l := len("/status"); len(elem) >= l && elem[0:l] == "/status" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch method {
+							case "PATCH":
+								r.name = PatchAdminApplicationStatusOperation
+								r.summary = "Изменить статус заявки (администратор)"
+								r.operationID = "patch_admin_application_status"
+								r.operationGroup = ""
+								r.pathPattern = "/admin/applications/{applicationNumber}/status"
+								r.args = args
+								r.count = 1
+								return r, true
+							default:
+								return
+							}
+						}
+
+					}
+
 				case 'p': // Prefix: "pplications"
 
 					if l := len("pplications"); len(elem) >= l && elem[0:l] == "pplications" {
@@ -347,7 +461,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "GET":
 							r.name = GetApplicationListOperation
-							r.summary = "Получить список своих заявок"
+							r.summary = "Получить список заявок"
 							r.operationID = "get_application_list"
 							r.operationGroup = ""
 							r.pathPattern = "/applications"
@@ -504,7 +618,6 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
 					switch method {
 					case "GET":
 						r.name = GetPersonalDataOperation
@@ -518,6 +631,33 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					default:
 						return
 					}
+				}
+				switch elem[0] {
+				case '/': // Prefix: "/avatar"
+
+					if l := len("/avatar"); len(elem) >= l && elem[0:l] == "/avatar" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch method {
+						case "PUT":
+							r.name = PutAvatarOperation
+							r.summary = "Установить или заменить аватар в личном кабинете"
+							r.operationID = "put_avatar"
+							r.operationGroup = ""
+							r.pathPattern = "/personal-data/avatar"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
 				}
 
 			}

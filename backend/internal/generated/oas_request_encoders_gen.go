@@ -29,6 +29,20 @@ func encodeLoginRequest(
 	return nil
 }
 
+func encodePatchAdminApplicationStatusRequest(
+	req *ApplicationStatusPatch,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodePatchApplicationRequest(
 	req *ApplicationPatch,
 	r *http.Request,
@@ -93,6 +107,27 @@ func encodePutApplicationRequest(
 			return nil
 		}(); err != nil {
 			return errors.Wrap(err, "write \"documents\"")
+		}
+		if err := q.WriteMultipart(w); err != nil {
+			return errors.Wrap(err, "write multipart")
+		}
+		return nil
+	})
+	ht.SetCloserBody(r, body, mime.FormatMediaType(contentType, map[string]string{"boundary": boundary}))
+	return nil
+}
+
+func encodePutAvatarRequest(
+	req *PutAvatarReq,
+	r *http.Request,
+) error {
+	const contentType = "multipart/form-data"
+	request := req
+
+	q := uri.NewFormEncoder(map[string]string{})
+	body, boundary := ht.CreateMultipartBody(func(w *multipart.Writer) error {
+		if err := request.Avatar.WriteMultipart("avatar", w); err != nil {
+			return errors.Wrap(err, "write \"avatar\"")
 		}
 		if err := q.WriteMultipart(w); err != nil {
 			return errors.Wrap(err, "write multipart")

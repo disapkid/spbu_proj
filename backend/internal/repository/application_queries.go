@@ -9,13 +9,14 @@ import (
 	"spbu_proj/internal/domain/model"
 )
 
-const selectApplications = `
+const selectApplicationsBase = `
 	SELECT a.id, a.title, a.description, u.department, a.status, date(a.created_at),
 	       d.original_name, d.size_bytes
 	FROM applications a
 	JOIN user_data u ON u.user_id = a.user_id
-	LEFT JOIN application_documents d ON d.application_id = a.id
-	WHERE a.user_id = ?`
+	LEFT JOIN application_documents d ON d.application_id = a.id`
+
+const selectApplications = selectApplicationsBase + "\n\tWHERE a.user_id = ?"
 
 type querier interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
@@ -55,6 +56,20 @@ func readApplications(ctx context.Context, db querier, query string, args ...any
 
 func readAndCommit(ctx context.Context, tx *sql.Tx, userID string, id int64) (model.Application, error) {
 	applications, err := readApplications(ctx, tx, selectApplications+" AND a.id = ? ORDER BY d.id", userID, id)
+	if err != nil {
+		return model.Application{}, err
+	}
+	if len(applications) == 0 {
+		return model.Application{}, fmt.Errorf("application %d disappeared during write", id)
+	}
+	if err := tx.Commit(); err != nil {
+		return model.Application{}, err
+	}
+	return applications[0], nil
+}
+
+func readByIDAndCommit(ctx context.Context, tx *sql.Tx, id int64) (model.Application, error) {
+	applications, err := readApplications(ctx, tx, selectApplicationsBase+" WHERE a.id = ? ORDER BY d.id", id)
 	if err != nil {
 		return model.Application{}, err
 	}

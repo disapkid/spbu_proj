@@ -105,8 +105,9 @@ func (s *Application) SetDocuments(val []ApplicationDocument) {
 	s.Documents = val
 }
 
-func (*Application) patchApplicationRes() {}
-func (*Application) putApplicationRes()   {}
+func (*Application) patchAdminApplicationStatusRes() {}
+func (*Application) patchApplicationRes()            {}
+func (*Application) putApplicationRes()              {}
 
 // Ref: #/components/schemas/ApplicationCreate
 type ApplicationCreateMultipart struct {
@@ -212,6 +213,7 @@ const (
 	ApplicationStatusApproved  ApplicationStatus = "approved"
 	ApplicationStatusSubmitted ApplicationStatus = "submitted"
 	ApplicationStatusOnWork    ApplicationStatus = "on_work"
+	ApplicationStatusRejected  ApplicationStatus = "rejected"
 )
 
 // AllValues returns all ApplicationStatus values.
@@ -220,6 +222,7 @@ func (ApplicationStatus) AllValues() []ApplicationStatus {
 		ApplicationStatusApproved,
 		ApplicationStatusSubmitted,
 		ApplicationStatusOnWork,
+		ApplicationStatusRejected,
 	}
 }
 
@@ -231,6 +234,8 @@ func (s ApplicationStatus) MarshalText() ([]byte, error) {
 	case ApplicationStatusSubmitted:
 		return []byte(s), nil
 	case ApplicationStatusOnWork:
+		return []byte(s), nil
+	case ApplicationStatusRejected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -249,9 +254,27 @@ func (s *ApplicationStatus) UnmarshalText(data []byte) error {
 	case ApplicationStatusOnWork:
 		*s = ApplicationStatusOnWork
 		return nil
+	case ApplicationStatusRejected:
+		*s = ApplicationStatusRejected
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/ApplicationStatusPatch
+type ApplicationStatusPatch struct {
+	Status ApplicationStatus `json:"status"`
+}
+
+// GetStatus returns the value of Status.
+func (s *ApplicationStatusPatch) GetStatus() ApplicationStatus {
+	return s.Status
+}
+
+// SetStatus sets the value of Status.
+func (s *ApplicationStatusPatch) SetStatus(val ApplicationStatus) {
+	s.Status = val
 }
 
 // Ref: #/components/schemas/ApplicationStoryStep
@@ -460,6 +483,7 @@ const (
 	GetApplicationListFilterApproved  GetApplicationListFilter = "approved"
 	GetApplicationListFilterSubmitted GetApplicationListFilter = "submitted"
 	GetApplicationListFilterOnWork    GetApplicationListFilter = "on_work"
+	GetApplicationListFilterRejected  GetApplicationListFilter = "rejected"
 )
 
 // AllValues returns all GetApplicationListFilter values.
@@ -469,6 +493,7 @@ func (GetApplicationListFilter) AllValues() []GetApplicationListFilter {
 		GetApplicationListFilterApproved,
 		GetApplicationListFilterSubmitted,
 		GetApplicationListFilterOnWork,
+		GetApplicationListFilterRejected,
 	}
 }
 
@@ -482,6 +507,8 @@ func (s GetApplicationListFilter) MarshalText() ([]byte, error) {
 	case GetApplicationListFilterSubmitted:
 		return []byte(s), nil
 	case GetApplicationListFilterOnWork:
+		return []byte(s), nil
+	case GetApplicationListFilterRejected:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -502,6 +529,9 @@ func (s *GetApplicationListFilter) UnmarshalText(data []byte) error {
 		return nil
 	case GetApplicationListFilterOnWork:
 		*s = GetApplicationListFilterOnWork
+		return nil
+	case GetApplicationListFilterRejected:
+		*s = GetApplicationListFilterRejected
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -802,6 +832,26 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
+type PatchAdminApplicationStatusBadRequest Error
+
+func (*PatchAdminApplicationStatusBadRequest) patchAdminApplicationStatusRes() {}
+
+type PatchAdminApplicationStatusConflict Error
+
+func (*PatchAdminApplicationStatusConflict) patchAdminApplicationStatusRes() {}
+
+type PatchAdminApplicationStatusForbidden Error
+
+func (*PatchAdminApplicationStatusForbidden) patchAdminApplicationStatusRes() {}
+
+type PatchAdminApplicationStatusInternalServerError Error
+
+func (*PatchAdminApplicationStatusInternalServerError) patchAdminApplicationStatusRes() {}
+
+type PatchAdminApplicationStatusNotFound Error
+
+func (*PatchAdminApplicationStatusNotFound) patchAdminApplicationStatusRes() {}
+
 type PatchApplicationBadRequest Error
 
 func (*PatchApplicationBadRequest) patchApplicationRes() {}
@@ -829,6 +879,47 @@ func (*PutApplicationForbidden) putApplicationRes() {}
 type PutApplicationInternalServerError Error
 
 func (*PutApplicationInternalServerError) putApplicationRes() {}
+
+type PutAvatarBadRequest Error
+
+func (*PutAvatarBadRequest) putAvatarRes() {}
+
+type PutAvatarForbidden Error
+
+func (*PutAvatarForbidden) putAvatarRes() {}
+
+type PutAvatarInternalServerError Error
+
+func (*PutAvatarInternalServerError) putAvatarRes() {}
+
+// PutAvatarNoContent is response for PutAvatar operation.
+type PutAvatarNoContent struct{}
+
+func (*PutAvatarNoContent) putAvatarRes() {}
+
+type PutAvatarNotFound Error
+
+func (*PutAvatarNotFound) putAvatarRes() {}
+
+type PutAvatarReq struct {
+	// Изображение PNG или JPEG с расширением .png, .jpg или .jpeg, до 40
+	// МБ (40 000 000 байт) включительно.
+	Avatar ht.MultipartFile `json:"avatar"`
+}
+
+// GetAvatar returns the value of Avatar.
+func (s *PutAvatarReq) GetAvatar() ht.MultipartFile {
+	return s.Avatar
+}
+
+// SetAvatar sets the value of Avatar.
+func (s *PutAvatarReq) SetAvatar(val ht.MultipartFile) {
+	s.Avatar = val
+}
+
+type PutAvatarRequestEntityTooLarge Error
+
+func (*PutAvatarRequestEntityTooLarge) putAvatarRes() {}
 
 type RegisterBadRequest Error
 
@@ -945,7 +1036,51 @@ func (s *UnauthorizedHeaders) SetResponse(val Error) {
 	s.Response = val
 }
 
-func (*UnauthorizedHeaders) getApplicationListRes() {}
-func (*UnauthorizedHeaders) getPersonalDataRes()    {}
-func (*UnauthorizedHeaders) patchApplicationRes()   {}
-func (*UnauthorizedHeaders) putApplicationRes()     {}
+func (*UnauthorizedHeaders) getApplicationListRes()          {}
+func (*UnauthorizedHeaders) getPersonalDataRes()             {}
+func (*UnauthorizedHeaders) patchAdminApplicationStatusRes() {}
+func (*UnauthorizedHeaders) patchApplicationRes()            {}
+func (*UnauthorizedHeaders) putApplicationRes()              {}
+func (*UnauthorizedHeaders) putAvatarRes()                   {}
+
+// Ref: #/components/schemas/UserRole
+type UserRole string
+
+const (
+	UserRoleAdmin   UserRole = "admin"
+	UserRoleTeacher UserRole = "teacher"
+)
+
+// AllValues returns all UserRole values.
+func (UserRole) AllValues() []UserRole {
+	return []UserRole{
+		UserRoleAdmin,
+		UserRoleTeacher,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UserRole) MarshalText() ([]byte, error) {
+	switch s {
+	case UserRoleAdmin:
+		return []byte(s), nil
+	case UserRoleTeacher:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UserRole) UnmarshalText(data []byte) error {
+	switch UserRole(data) {
+	case UserRoleAdmin:
+		*s = UserRoleAdmin
+		return nil
+	case UserRoleTeacher:
+		*s = UserRoleTeacher
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}

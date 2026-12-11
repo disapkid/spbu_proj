@@ -16,7 +16,9 @@ type Handler interface {
 	CheckLogin(ctx context.Context, params CheckLoginParams) (CheckLoginRes, error)
 	// GetApplicationList implements get_application_list operation.
 	//
-	// Получить список своих заявок.
+	// Для роли teacher возвращаются только заявки
+	// пользователя (требуется userId), для роли admin — все
+	// заявки (userId не требуется, роль проверяется в профиле).
 	//
 	// GET /applications
 	GetApplicationList(ctx context.Context, params GetApplicationListParams) (GetApplicationListRes, error)
@@ -32,6 +34,14 @@ type Handler interface {
 	//
 	// POST /auth/login
 	Login(ctx context.Context, req *LoginRequest) (LoginRes, error)
+	// PatchAdminApplicationStatus implements patch_admin_application_status operation.
+	//
+	// Доступно пользователю с ролью admin в профиле
+	// (идентификатор определяется по Bearer-токену). Статус
+	// заявки можно переводить только вперёд.
+	//
+	// PATCH /admin/applications/{applicationNumber}/status
+	PatchAdminApplicationStatus(ctx context.Context, req *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (PatchAdminApplicationStatusRes, error)
 	// PatchApplication implements patch_application operation.
 	//
 	// В JSON передаются поля, которые нужно изменить.
@@ -47,6 +57,12 @@ type Handler interface {
 	//
 	// PUT /applications
 	PutApplication(ctx context.Context, req *ApplicationCreateMultipart, params PutApplicationParams) (PutApplicationRes, error)
+	// PutAvatar implements put_avatar operation.
+	//
+	// Установить или заменить аватар в личном кабинете.
+	//
+	// PUT /personal-data/avatar
+	PutAvatar(ctx context.Context, req *PutAvatarReq, params PutAvatarParams) (PutAvatarRes, error)
 	// Register implements register operation.
 	//
 	// После регистрации пользователь входит через POST

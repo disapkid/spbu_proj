@@ -1,4 +1,4 @@
-package patch_application_request
+package patch_application
 
 import (
 	"context"

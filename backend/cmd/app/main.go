@@ -16,13 +16,16 @@ import (
 	"spbu_proj/internal/api"
 	"spbu_proj/internal/repository"
 	"spbu_proj/internal/storage"
+	"spbu_proj/internal/usecase/authenticate"
 	checklogin "spbu_proj/internal/usecase/check_login"
-	listapplications "spbu_proj/internal/usecase/get_application_list_required"
-	getprofile "spbu_proj/internal/usecase/get_personal_data_request"
-	patchapplication "spbu_proj/internal/usecase/patch_application_request"
-	putapplication "spbu_proj/internal/usecase/put_application_request"
+	listapplications "spbu_proj/internal/usecase/get_application_list"
+	getprofile "spbu_proj/internal/usecase/get_personal_data"
+	"spbu_proj/internal/usecase/login"
+	patchstatus "spbu_proj/internal/usecase/patch_admin_application_status"
+	patchapplication "spbu_proj/internal/usecase/patch_application"
+	putapplication "spbu_proj/internal/usecase/put_application"
+	putavatar "spbu_proj/internal/usecase/put_avatar"
 	"spbu_proj/internal/usecase/register"
-	"spbu_proj/internal/usecase/session"
 )
 
 func main() {
@@ -50,13 +53,16 @@ func run(ctx context.Context) error {
 		return err
 	}
 	handler, err := api.NewServer(api.UseCases{
-		Register:          register.New(db),
-		CheckLogin:        checklogin.New(db),
-		Sessions:          session.New(db),
-		ListApplications:  listapplications.New(db),
-		ReadProfile:       getprofile.New(db),
-		CreateApplication: putapplication.New(db, objects),
-		EditApplication:   patchapplication.New(db),
+		Register:                register.New(db),
+		CheckLogin:              checklogin.New(db),
+		Login:                   login.New(db),
+		Authenticate:            authenticate.New(db),
+		ListApplications:        listapplications.New(db),
+		ReadProfile:             getprofile.New(db),
+		PutAvatar:               putavatar.New(db, objects),
+		CreateApplication:       putapplication.New(db, objects),
+		EditApplication:         patchapplication.New(db),
+		ChangeApplicationStatus: patchstatus.New(db),
 	})
 	if err != nil {
 		return fmt.Errorf("initialize HTTP server: %w", err)

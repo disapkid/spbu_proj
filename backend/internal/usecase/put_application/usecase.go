@@ -1,4 +1,4 @@
-package put_application_request
+package put_application
 
 import (
 	"context"

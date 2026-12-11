@@ -87,20 +87,33 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
   /applications:
-    parameters:
-      - $ref: '#/components/parameters/UserId'
     get:
       operationId: get_application_list
-      summary: Получить список своих заявок
+      summary: Получить список заявок
+      description: Для роли teacher возвращаются только заявки пользователя (требуется userId), для роли admin — все заявки (userId не требуется, роль проверяется в профиле).
       parameters:
+        - name: X-User-Role
+          in: header
+          required: true
+          description: Роль пользователя, запрашивающего список заявок (admin — все заявки, teacher — только свои).
+          schema:
+            $ref: '#/components/schemas/UserRole'
+        - name: userId
+          in: query
+          required: false
+          description: Идентификатор пользователя из FacultyProfile.id. Обязателен для роли teacher (сверяется с токеном) и не требуется для роли admin.
+          schema:
+            type: string
+            minLength: 1
+            pattern: '\S'
         - name: filter
           in: query
           required: true
           allowEmptyValue: true
-          description: Пустое значение (?filter=) возвращает все заявки пользователя. Остальные значения отбирают заявки по статусу.
+          description: Пустое значение (?filter=) возвращает все доступные заявки. Остальные значения отбирают заявки по статусу.
           schema:
             type: string
-            enum: ['', approved, submitted, on_work]
+            enum: ['', approved, submitted, on_work, rejected]
       responses:
         '200':
           description: Список заявок. Если подходящих заявок нет, возвращается пустой массив.
@@ -115,7 +128,7 @@ paths:
                   summary: Нет подходящих заявок
                   value: []
         '400':
-          description: Некорректный фильтр либо отсутствующий или некорректный userId.
+          description: Некорректный фильтр, заголовок X-User-Role либо отсутствующий или некорректный userId.
           content:
             application/json:
               schema:
@@ -123,7 +136,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/UserIdForbidden'
+          description: Указанный userId не совпадает с идентификатором пользователя из токена или пользователь не имеет прав администратора для роли admin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: Обязательный query-параметр filter отсутствует.
           content:
@@ -136,6 +153,8 @@ paths:
       operationId: put_application
       summary: Создать заявку на премирование
       description: Клиент проверяет поля формы перед отправкой. Сервер проверяет данные и присваивает новой заявке номер и статус submitted.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
       requestBody:
         required: true
         content:
@@ -198,6 +217,106 @@ paths:
           $ref: '#/components/responses/UserIdForbidden'
         '404':
           description: Заявка с указанным номером отсутствует среди заявок пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /admin/applications/{applicationNumber}/status:
+    patch:
+      operationId: patch_admin_application_status
+      summary: Изменить статус заявки (администратор)
+      description: Доступно пользователю с ролью admin в профиле (идентификатор определяется по Bearer-токену). Статус заявки можно переводить только вперёд.
+      parameters:
+        - name: applicationNumber
+          in: path
+          required: true
+          description: Номер заявки из поля id.
+          schema:
+            $ref: '#/components/schemas/ApplicationNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationStatusPatch'
+            example:
+              status: on_work
+      responses:
+        '200':
+          description: Обновлённая заявка.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          description: Некорректный номер заявки или статус.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Пользователь не имеет прав администратора.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Заявка с указанным номером не найдена.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Недопустимый переход статуса заявки.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /personal-data/avatar:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      operationId: put_avatar
+      summary: Установить или заменить аватар в личном кабинете
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: Изображение PNG или JPEG с расширением .png, .jpg или .jpeg, до 40 МБ (40 000 000 байт) включительно.
+      responses:
+        '204':
+          description: Аватар сохранён.
+        '400':
+          description: Некорректный userId, файл отсутствует, пуст или имеет недопустимый формат.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/UserIdForbidden'
+        '404':
+          description: Профиль пользователя не найден.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Превышен допустимый размер загрузки.
           content:
             application/json:
               schema:
@@ -353,7 +472,10 @@ components:
       minimum: 1
     ApplicationStatus:
       type: string
-      enum: [approved, submitted, on_work]
+      enum: [approved, submitted, on_work, rejected]
+    UserRole:
+      type: string
+      enum: [admin, teacher]
     ApplicationTitle:
       type: string
       minLength: 1
@@ -395,6 +517,13 @@ components:
           $ref: '#/components/schemas/ApplicationTitle'
         summary:
           $ref: '#/components/schemas/ApplicationSummary'
+    ApplicationStatusPatch:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
     Application:
       type: object
       required: [id, title, department, status, date, summary, story, documents]
