@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -126,5 +127,19 @@ func TestLoginStopsAfterCredentialLookupIsCanceled(t *testing.T) {
 	}}
 	if _, err := New(repo).Login(ctx, "alice", "password"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation before password verification, got %v", err)
+	}
+}
+
+func TestLegacyBcryptPasswordMustMatchInFull(t *testing.T) {
+	password := strings.Repeat("a", 72)
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyPassword(string(hash), password); err != nil {
+		t.Fatalf("existing password: %v", err)
+	}
+	if err := verifyPassword(string(hash), password+"!"); !errors.Is(err, domainerrors.ErrInvalidCredentials) {
+		t.Fatalf("expected a mismatch for a longer password, got %v", err)
 	}
 }

@@ -38,11 +38,16 @@ func (u *UseCase) PutApplication(ctx context.Context, access model.UserAccess, f
 	if err := access.Validate(); err != nil {
 		return model.Application{}, err
 	}
-	if _, err := u.repo.Profile(ctx, access.AuthenticatedID); err != nil {
+	profile, err := u.repo.Profile(ctx, access.AuthenticatedID)
+	if err != nil {
 		if errors.Is(err, domainerrors.ErrProfileNotFound) {
 			return model.Application{}, domainerrors.ErrMissingProfile
 		}
 		return model.Application{}, err
+	}
+
+	if profile.IsAdmin() {
+		return model.Application{}, domainerrors.ErrAdminCannotSubmit
 	}
 
 	documents := make([]model.Document, 0, len(uploads))

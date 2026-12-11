@@ -19,7 +19,7 @@ func TestGetPersonalDataPassesAccessAndMapsProfile(t *testing.T) {
 		return model.Profile{ID: "alice", Name: "Алиса", Surname: "Иванова", NotificationEmail: "alice@example.org"}, nil
 	})
 
-	ctx := request.WithAuthenticatedUser(t.Context(), "alice")
+	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice"})
 	res, err := handler.GetPersonalData(ctx, gen.GetPersonalDataParams{UserId: "alice"})
 	result, ok := res.(*gen.FacultyProfile)
 	if err != nil || !ok || result.ID != "alice" || result.Name != "Алиса Иванова" ||

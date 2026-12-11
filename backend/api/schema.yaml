@@ -90,18 +90,12 @@ paths:
     get:
       operationId: get_application_list
       summary: Получить список заявок
-      description: Для роли teacher возвращаются только заявки пользователя (требуется userId), для роли admin — все заявки (userId не требуется, роль проверяется в профиле).
+      description: Сервер определяет владельца сессии и актуальную роль по Bearer-токену. Администратор получает все заявки, остальные пользователи — свои.
       parameters:
-        - name: X-User-Role
-          in: header
-          required: true
-          description: Роль пользователя, запрашивающего список заявок (admin — все заявки, teacher — только свои).
-          schema:
-            $ref: '#/components/schemas/UserRole'
         - name: userId
           in: query
           required: false
-          description: Идентификатор пользователя из FacultyProfile.id. Обязателен для роли teacher (сверяется с токеном) и не требуется для роли admin.
+          description: Необязательный идентификатор владельца сессии для совместимости. Если передан, должен совпадать с владельцем токена.
           schema:
             type: string
             minLength: 1
@@ -128,7 +122,7 @@ paths:
                   summary: Нет подходящих заявок
                   value: []
         '400':
-          description: Некорректный фильтр, заголовок X-User-Role либо отсутствующий или некорректный userId.
+          description: Некорректный фильтр или переданный userId.
           content:
             application/json:
               schema:
@@ -136,7 +130,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Указанный userId не совпадает с идентификатором пользователя из токена или пользователь не имеет прав администратора для роли admin.
+          description: Указанный userId не совпадает с идентификатором пользователя из токена.
           content:
             application/json:
               schema:
@@ -152,7 +146,7 @@ paths:
     put:
       operationId: put_application
       summary: Создать заявку на премирование
-      description: Клиент проверяет поля формы перед отправкой. Сервер проверяет данные и присваивает новой заявке номер и статус submitted.
+      description: Роль определяется сервером по профилю владельца Bearer-токена. Администратор получает 409 до разбора формы. Новой заявке сервер присваивает номер и статус submitted.
       parameters:
         - $ref: '#/components/parameters/UserId'
       requestBody:
@@ -174,6 +168,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/UserIdForbidden'
+        '409':
+          description: Администратор не может подать заявку.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
   /applications/{applicationNumber}:
@@ -217,6 +217,52 @@ paths:
           $ref: '#/components/responses/UserIdForbidden'
         '404':
           description: Заявка с указанным номером отсутствует среди заявок пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /applications/{applicationNumber}/documents/{documentId}:
+    get:
+      operationId: download_application_document
+      summary: Скачать вложение заявки
+      description: Доступно автору заявки и администратору. Пользователь определяется по Bearer-токену.
+      parameters:
+        - name: applicationNumber
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ApplicationNumber'
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DocumentId'
+      responses:
+        '200':
+          description: Содержимое файла для скачивания.
+          headers:
+            Content-Disposition:
+              required: true
+              schema: { type: string }
+              description: attachment с именем файла.
+            Cache-Control:
+              required: true
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '400':
+          description: Некорректный номер заявки или идентификатор файла.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Файл отсутствует в хранилище, вложение не найдено в указанной заявке или заявка недоступна пользователю.
           content:
             application/json:
               schema:
@@ -281,6 +327,31 @@ paths:
   /personal-data/avatar:
     parameters:
       - $ref: '#/components/parameters/UserId'
+    get:
+      operationId: get_avatar
+      summary: Получить сохранённый аватар пользователя
+      responses:
+        '200':
+          description: Изображение текущего аватара.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '204':
+          description: Аватар ещё не установлен.
+        '400':
+          description: Некорректный userId.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/UserIdForbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
     put:
       operationId: put_avatar
       summary: Установить или заменить аватар в личном кабинете
@@ -360,7 +431,7 @@ components:
       name: userId
       in: query
       required: true
-      description: Идентификатор пользователя из FacultyProfile.id. Сервер сверяет его с идентификатором пользователя, которому выдан Bearer-токен.
+      description: UUID пользователя из FacultyProfile.id. Сервер сверяет его с идентификатором пользователя, которому выдан Bearer-токен.
       schema:
         type: string
         minLength: 1
@@ -426,23 +497,28 @@ components:
           $ref: '#/components/schemas/AccountLogin'
         password:
           type: string
-          minLength: 8
           format: password
-          description: Минимум 8 символов и максимум 72 байта.
+          minLength: 8
+          description: Минимум 8 символов. Обязательны заглавная буква, строчная буква, десятичная цифра и спецсимвол (знак пунктуации или символ Unicode).
         name:
           type: string
           minLength: 1
+          description: Только буквы латиницы или кириллицы.
         surname:
           type: string
           minLength: 1
+          description: Только буквы латиницы или кириллицы.
         email:
-          $ref: '#/components/schemas/NotificationEmail'
+          type: string
+          format: email
+          description: Рабочий адрес с доменом вида company.ru.
     RegisterResponse:
       type: object
       required: [userId]
       properties:
         userId:
           type: string
+          description: UUID пользователя.
     LoginRequest:
       type: object
       additionalProperties: false
@@ -461,6 +537,7 @@ components:
       properties:
         userId:
           type: string
+          description: UUID пользователя.
         token:
           type: string
         expiresAt:
@@ -473,9 +550,6 @@ components:
     ApplicationStatus:
       type: string
       enum: [approved, submitted, on_work, rejected]
-    UserRole:
-      type: string
-      enum: [admin, teacher]
     ApplicationTitle:
       type: string
       minLength: 1
@@ -566,10 +640,16 @@ components:
           type: string
         done:
           type: boolean
+    DocumentId:
+      type: integer
+      format: int64
+      minimum: 1
     ApplicationDocument:
       type: object
-      required: [name, size]
+      required: [id, name, size]
       properties:
+        id:
+          $ref: '#/components/schemas/DocumentId'
         name:
           type: string
         size:
@@ -583,6 +663,7 @@ components:
       properties:
         id:
           type: string
+          description: UUID пользователя.
         name:
           type: string
         initials:

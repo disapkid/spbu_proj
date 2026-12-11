@@ -6,6 +6,11 @@ import (
 	"time"
 )
 
+type SessionUser struct {
+	ID   string
+	Role Role
+}
+
 type Session struct {
 	UserID    string
 	Token     string

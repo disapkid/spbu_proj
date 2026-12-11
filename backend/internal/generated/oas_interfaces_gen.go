@@ -5,8 +5,16 @@ type CheckLoginRes interface {
 	checkLoginRes()
 }
 
+type DownloadApplicationDocumentRes interface {
+	downloadApplicationDocumentRes()
+}
+
 type GetApplicationListRes interface {
 	getApplicationListRes()
+}
+
+type GetAvatarRes interface {
+	getAvatarRes()
 }
 
 type GetPersonalDataRes interface {

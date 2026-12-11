@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/mail"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"spbu_proj/internal/api/internal/request"
@@ -33,10 +34,14 @@ func (h RegisterHandler) Register(ctx context.Context, req *gen.RegisterRequest)
 		NotificationEmail: strings.TrimSpace(string(req.Email)),
 	}
 	email, err := mail.ParseAddress(fields.NotificationEmail)
-	if fields.Name == "" || fields.Surname == "" ||
-		utf8.RuneCountInString(req.Password) < 8 || len(req.Password) > 72 ||
+	_, domain, _ := strings.Cut(fields.NotificationEmail, "@")
+	if !validName(fields.Name) || !validName(fields.Surname) || !strings.Contains(domain, ".") ||
 		err != nil || email.Address != fields.NotificationEmail {
 		return nil, domainerrors.ErrInvalidRequest
+	}
+
+	if !validPassword(req.Password) {
+		return nil, domainerrors.ErrInvalidPassword
 	}
 
 	userID, err := h.register(ctx, fields, req.Password)
@@ -44,4 +49,33 @@ func (h RegisterHandler) Register(ctx context.Context, req *gen.RegisterRequest)
 		return nil, err
 	}
 	return &gen.RegisterResponse{UserId: userID}, nil
+}
+
+func validName(name string) bool {
+	for _, letter := range name {
+		if !unicode.IsLetter(letter) || !unicode.In(letter, unicode.Latin, unicode.Cyrillic) {
+			return false
+		}
+	}
+	return name != ""
+}
+
+func validPassword(value string) bool {
+	if utf8.RuneCountInString(value) < 8 {
+		return false
+	}
+	var upper, lower, digit, special bool
+	for _, r := range value {
+		switch {
+		case unicode.IsUpper(r):
+			upper = true
+		case unicode.IsLower(r):
+			lower = true
+		case unicode.IsDigit(r):
+			digit = true
+		case unicode.IsPunct(r), unicode.IsSymbol(r):
+			special = true
+		}
+	}
+	return upper && lower && digit && special
 }

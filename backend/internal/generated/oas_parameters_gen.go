@@ -86,14 +86,159 @@ func decodeCheckLoginParams(args [0]string, argsEscaped bool, r *http.Request) (
 	return params, nil
 }
 
+// DownloadApplicationDocumentParams is parameters of download_application_document operation.
+type DownloadApplicationDocumentParams struct {
+	ApplicationNumber ApplicationNumber
+	DocumentId        DocumentId
+}
+
+func unpackDownloadApplicationDocumentParams(packed middleware.Parameters) (params DownloadApplicationDocumentParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "applicationNumber",
+			In:   "path",
+		}
+		params.ApplicationNumber = packed[key].(ApplicationNumber)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "documentId",
+			In:   "path",
+		}
+		params.DocumentId = packed[key].(DocumentId)
+	}
+	return params
+}
+
+func decodeDownloadApplicationDocumentParams(args [2]string, argsEscaped bool, r *http.Request) (params DownloadApplicationDocumentParams, _ error) {
+	// Decode path: applicationNumber.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "applicationNumber",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotApplicationNumberVal int64
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt64(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotApplicationNumberVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ApplicationNumber = ApplicationNumber(paramsDotApplicationNumberVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ApplicationNumber.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "applicationNumber",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: documentId.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "documentId",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotDocumentIdVal int64
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt64(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotDocumentIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.DocumentId = DocumentId(paramsDotDocumentIdVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.DocumentId.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "documentId",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetApplicationListParams is parameters of get_application_list operation.
 type GetApplicationListParams struct {
-	// Роль пользователя, запрашивающего список заявок (admin
-	// — все заявки, teacher — только свои).
-	XUserRole UserRole
-	// Идентификатор пользователя из FacultyProfile.id. Обязателен
-	// для роли teacher (сверяется с токеном) и не требуется для
-	// роли admin.
+	// Необязательный идентификатор владельца сессии для
+	// совместимости. Если передан, должен совпадать с
+	// владельцем токена.
 	UserId OptString `json:",omitempty,omitzero"`
 	// Пустое значение (?filter=) возвращает все доступные
 	// заявки. Остальные значения отбирают заявки по
@@ -102,13 +247,6 @@ type GetApplicationListParams struct {
 }
 
 func unpackGetApplicationListParams(packed middleware.Parameters) (params GetApplicationListParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "X-User-Role",
-			In:   "header",
-		}
-		params.XUserRole = packed[key].(UserRole)
-	}
 	{
 		key := middleware.ParameterKey{
 			Name: "userId",
@@ -130,49 +268,6 @@ func unpackGetApplicationListParams(packed middleware.Parameters) (params GetApp
 
 func decodeGetApplicationListParams(args [0]string, argsEscaped bool, r *http.Request) (params GetApplicationListParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
-	h := uri.NewHeaderDecoder(r.Header)
-	// Decode header: X-User-Role.
-	if err := func() error {
-		cfg := uri.HeaderParameterDecodingConfig{
-			Name:    "X-User-Role",
-			Explode: false,
-		}
-		if err := h.HasParam(cfg); err == nil {
-			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.XUserRole = UserRole(c)
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.XUserRole.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "X-User-Role",
-			In:   "header",
-			Err:  err,
-		}
-	}
 	// Decode query: userId.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
@@ -288,11 +383,91 @@ func decodeGetApplicationListParams(args [0]string, argsEscaped bool, r *http.Re
 	return params, nil
 }
 
+// GetAvatarParams is parameters of get_avatar operation.
+type GetAvatarParams struct {
+	// UUID пользователя из FacultyProfile.id. Сервер сверяет его с
+	// идентификатором пользователя, которому выдан
+	// Bearer-токен.
+	UserId string
+}
+
+func unpackGetAvatarParams(packed middleware.Parameters) (params GetAvatarParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "userId",
+			In:   "query",
+		}
+		params.UserId = packed[key].(string)
+	}
+	return params
+}
+
+func decodeGetAvatarParams(args [0]string, argsEscaped bool, r *http.Request) (params GetAvatarParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: userId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "userId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.UserId = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["\\S"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.UserId)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "userId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetPersonalDataParams is parameters of get_personal_data operation.
 type GetPersonalDataParams struct {
-	// Идентификатор пользователя из FacultyProfile.id. Сервер
-	// сверяет его с идентификатором пользователя, которому
-	// выдан Bearer-токен.
+	// UUID пользователя из FacultyProfile.id. Сервер сверяет его с
+	// идентификатором пользователя, которому выдан
+	// Bearer-токен.
 	UserId string
 }
 
@@ -453,9 +628,9 @@ func decodePatchAdminApplicationStatusParams(args [1]string, argsEscaped bool, r
 type PatchApplicationParams struct {
 	// Номер заявки из поля id.
 	ApplicationNumber ApplicationNumber
-	// Идентификатор пользователя из FacultyProfile.id. Сервер
-	// сверяет его с идентификатором пользователя, которому
-	// выдан Bearer-токен.
+	// UUID пользователя из FacultyProfile.id. Сервер сверяет его с
+	// идентификатором пользователя, которому выдан
+	// Bearer-токен.
 	UserId string
 }
 
@@ -600,9 +775,9 @@ func decodePatchApplicationParams(args [1]string, argsEscaped bool, r *http.Requ
 
 // PutApplicationParams is parameters of put_application operation.
 type PutApplicationParams struct {
-	// Идентификатор пользователя из FacultyProfile.id. Сервер
-	// сверяет его с идентификатором пользователя, которому
-	// выдан Bearer-токен.
+	// UUID пользователя из FacultyProfile.id. Сервер сверяет его с
+	// идентификатором пользователя, которому выдан
+	// Bearer-токен.
 	UserId string
 }
 
@@ -680,9 +855,9 @@ func decodePutApplicationParams(args [0]string, argsEscaped bool, r *http.Reques
 
 // PutAvatarParams is parameters of put_avatar operation.
 type PutAvatarParams struct {
-	// Идентификатор пользователя из FacultyProfile.id. Сервер
-	// сверяет его с идентификатором пользователя, которому
-	// выдан Bearer-токен.
+	// UUID пользователя из FacultyProfile.id. Сервер сверяет его с
+	// идентификатором пользователя, которому выдан
+	// Bearer-токен.
 	UserId string
 }
 

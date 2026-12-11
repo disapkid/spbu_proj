@@ -5,7 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"golang.org/x/crypto/bcrypt"
+	"github.com/alexedwards/argon2id"
+	"github.com/google/uuid"
 
 	domainerrors "spbu_proj/internal/domain/errors"
 	"spbu_proj/internal/domain/model"
@@ -25,15 +26,16 @@ func TestRegisterPassesPasswordHashAndReturnsSavedID(t *testing.T) {
 		if ctx != t.Context() || id == "" || gotFields != fields {
 			t.Fatal("unexpected account data")
 		}
-		if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
-			t.Fatalf("repository must receive a valid bcrypt hash: %v", err)
+		if match, err := argon2id.ComparePasswordAndHash(password, hash); err != nil || !match {
+			t.Fatalf("repository must receive a matching Argon2id hash: %v", err)
 		}
 		savedID = id
 		return nil
 	})
 
 	id, err := New(repo).Register(t.Context(), fields, password)
-	if err != nil || id == "" || id != savedID {
+	parsed, parseErr := uuid.Parse(id)
+	if err != nil || parseErr != nil || parsed.Version() != 4 || parsed.String() != id || id != savedID {
 		t.Fatalf("expected saved ID, got %q and %v", id, err)
 	}
 }

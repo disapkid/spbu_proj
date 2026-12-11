@@ -18,7 +18,7 @@ func TestPatchAdminApplicationStatusDelegatesAndMapsResponse(t *testing.T) {
 		}
 		return model.Application{ID: id, Status: status, Fields: model.Fields{Title: "Title", Summary: "Summary"}}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), "admin")
+	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "admin"})
 	res, err := handler.PatchAdminApplicationStatus(ctx,
 		&gen.ApplicationStatusPatch{Status: gen.ApplicationStatusRejected},
 		gen.PatchAdminApplicationStatusParams{ApplicationNumber: 42})

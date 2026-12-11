@@ -11,12 +11,16 @@ import (
 
 const selectApplicationsBase = `
 	SELECT a.id, a.title, a.description, u.department, a.status, date(a.created_at),
-	       d.original_name, d.size_bytes
+	       d.id, d.original_name, d.size_bytes
 	FROM applications a
 	JOIN user_data u ON u.user_id = a.user_id
 	LEFT JOIN application_documents d ON d.application_id = a.id`
 
-const selectApplications = selectApplicationsBase + "\n\tWHERE a.user_id = ?"
+const (
+	selectUserApplications   = selectApplicationsBase + " WHERE a.user_id = ?"
+	userApplicationByIDQuery = selectUserApplications + " AND a.id = ? ORDER BY d.id"
+	applicationByIDQuery     = selectApplicationsBase + " WHERE a.id = ? ORDER BY d.id"
+)
 
 type querier interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
@@ -34,9 +38,9 @@ func readApplications(ctx context.Context, db querier, query string, args ...any
 		var a model.Application
 		var date string
 		var name sql.NullString
-		var size sql.NullInt64
+		var documentID, size sql.NullInt64
 		if err := rows.Scan(&a.ID, &a.Title, &a.Summary, &a.Department, &a.Status,
-			&date, &name, &size); err != nil {
+			&date, &documentID, &name, &size); err != nil {
 			return nil, err
 		}
 		if len(result) == 0 || result[len(result)-1].ID != a.ID {
@@ -46,16 +50,16 @@ func readApplications(ctx context.Context, db querier, query string, args ...any
 			}
 			result = append(result, a)
 		}
-		if name.Valid {
+		if documentID.Valid {
 			last := &result[len(result)-1]
-			last.Documents = append(last.Documents, model.Document{Name: name.String, Size: size.Int64})
+			last.Documents = append(last.Documents, model.Document{ID: documentID.Int64, Name: name.String, Size: size.Int64})
 		}
 	}
 	return result, rows.Err()
 }
 
 func readAndCommit(ctx context.Context, tx *sql.Tx, userID string, id int64) (model.Application, error) {
-	applications, err := readApplications(ctx, tx, selectApplications+" AND a.id = ? ORDER BY d.id", userID, id)
+	applications, err := readApplications(ctx, tx, userApplicationByIDQuery, userID, id)
 	if err != nil {
 		return model.Application{}, err
 	}
@@ -69,7 +73,7 @@ func readAndCommit(ctx context.Context, tx *sql.Tx, userID string, id int64) (mo
 }
 
 func readByIDAndCommit(ctx context.Context, tx *sql.Tx, id int64) (model.Application, error) {
-	applications, err := readApplications(ctx, tx, selectApplicationsBase+" WHERE a.id = ? ORDER BY d.id", id)
+	applications, err := readApplications(ctx, tx, applicationByIDQuery, id)
 	if err != nil {
 		return model.Application{}, err
 	}

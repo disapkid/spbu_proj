@@ -34,7 +34,9 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 }
 
 var operationRolesBearerAuth = map[string][]string{
+	DownloadApplicationDocumentOperation: []string{},
 	GetApplicationListOperation:          []string{},
+	GetAvatarOperation:                   []string{},
 	GetPersonalDataOperation:             []string{},
 	PatchAdminApplicationStatusOperation: []string{},
 	PatchApplicationOperation:            []string{},

@@ -1,28 +1,68 @@
 import { createApplicationUseCases } from "./application/applications.js";
-import { demoProfile } from "./infrastructure/demo-profile.js";
-import { createInMemoryApplicationRepository } from "./infrastructure/in-memory-application-repository.js";
+import { authApi, createPortalApi, onSessionChange, readSession, saveSession, type Session } from "./infrastructure/api.js";
 import { mountAccount } from "./presentation/account-handler.js";
 import { mountApplicationForm } from "./presentation/application-form-handler.js";
 import { mountApplications } from "./presentation/applications-handler.js";
 import { getElement } from "./presentation/dom.js";
-import { layout } from "./presentation/layout.js";
+import { workspaceLayout } from "./presentation/layout.js";
 import { mountPortal } from "./presentation/portal-handler.js";
 import { portalLayout } from "./presentation/portal-layout.js";
+import { mountRegistration } from "./presentation/registration-handler.js";
 import { mountShell } from "./presentation/shell-handler.js";
 
-const repository = createInMemoryApplicationRepository(demoProfile);
-const { list, submit } = createApplicationUseCases(repository);
+getElement("app", HTMLDivElement).innerHTML = portalLayout + '<div class="app-shell" id="application-shell" hidden></div>';
 
-getElement("app", HTMLDivElement).innerHTML = portalLayout + layout;
+function signOut(hash = "#login"): void {
+  saveSession(null);
+  history.replaceState(null, "", hash);
+  location.reload();
+}
 
-const { showView, showToast } = mountShell();
-const { showLogin } = mountPortal(() => showView("applications"), showToast);
-const { showSubmitted } = mountApplications(list);
+const registration = mountRegistration(authApi.checkLogin, authApi.register);
+const portal = mountPortal(async (login, password) => {
+  const session = await authApi.login(login, password);
+  saveSession(session);
+  await openAccount(session);
+}, registration.reset);
 
-mountApplicationForm(submit, (application) => {
-  showView("applications");
-  showSubmitted(application);
-  showToast("Заявка добавлена в демонстрационный список");
-});
+async function openAccount(session: Session): Promise<void> {
+  const api = createPortalApi(session, () => {
+    const active = readSession();
+    if (!active || active.token === session.token) signOut("#expired");
+  });
+  const profile = await api.profile();
+  if (readSession()?.token !== session.token) return;
+  const { list, submit } = createApplicationUseCases(api);
+  const isAdmin = profile.role === "admin";
+  getElement("application-shell", HTMLDivElement).innerHTML = workspaceLayout(isAdmin);
+  const shell = mountShell();
+  const applications = mountApplications(list, isAdmin, api, shell.showToast);
+  if (!isAdmin) {
+    mountApplicationForm(submit, application => {
+      shell.showView("applications");
+      applications.showSubmitted(application);
+      shell.showToast("Заявка подана");
+    });
+  }
+  mountAccount(profile, () => signOut(), api.readAvatar, api.uploadAvatar);
+  history.replaceState(null, "", "#applications");
+  portal.openWorkspace();
+  shell.showView("applications", false);
+}
 
-mountAccount(demoProfile, showLogin);
+onSessionChange(() => location.reload());
+
+const session = readSession();
+if (session && location.hash !== "#register") {
+  const login = getElement("portal-login", HTMLElement);
+  const loading = getElement("session-loading", HTMLParagraphElement);
+  login.hidden = true;
+  loading.hidden = false;
+  document.title = "Заявочница — Личный кабинет";
+  openAccount(session).catch(error => {
+    login.hidden = false;
+    document.title = "Заявочница — Вход";
+    getElement("login-note", HTMLParagraphElement).textContent =
+      error instanceof Error ? error.message : "Не удалось загрузить профиль.";
+  }).finally(() => { loading.hidden = true; });
+}

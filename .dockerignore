@@ -12,3 +12,10 @@
 !backend/migrations/**
 !docker/
 !docker/start-api.sh
+!frontend/
+!frontend/package*.json
+!frontend/tsconfig.json
+!frontend/index.html
+!frontend/copy-static.mjs
+!frontend/src/
+!frontend/src/**

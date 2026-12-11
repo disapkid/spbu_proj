@@ -5,9 +5,11 @@ import "errors"
 const profileNotFoundMessage = "Профиль пользователя не найден"
 
 var (
+	ErrDocumentNotFound        = errors.New("Вложение заявки не найдено")
 	ErrAvatarTooLarge          = errors.New("Размер аватара не должен превышать 40 МБ")
 	ErrLoginTaken              = errors.New("Такой логин уже занят")
 	ErrForbidden               = errors.New("Нет доступа к данным указанного пользователя")
+	ErrAdminCannotSubmit       = errors.New("Администратор не может подать заявку")
 	ErrAdminForbidden          = errors.New("Недостаточно прав для выполнения операции")
 	ErrProfileNotFound         = errors.New(profileNotFoundMessage)
 	ErrApplicationNotFound     = errors.New("Заявка не найдена")
@@ -24,6 +26,7 @@ func (e InvalidData) Error() string { return string(e) }
 
 const (
 	ErrInvalidParams        InvalidData = "Некорректные параметры запроса"
+	ErrInvalidPassword      InvalidData = "Минимальная длина пароля — 8 символов. Пароль должен содержать заглавную и строчную буквы, цифру и спецсимвол"
 	ErrInvalidRequest       InvalidData = "Некорректные данные запроса"
 	ErrInvalidStatus        InvalidData = "Некорректный статус заявки"
 	ErrNoChanges            InvalidData = "Укажите хотя бы одно поле заявки"

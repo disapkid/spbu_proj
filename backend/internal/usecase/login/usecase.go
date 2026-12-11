@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"strings"
 	"time"
 
+	"github.com/alexedwards/argon2id"
 	"golang.org/x/crypto/bcrypt"
 
 	domainerrors "spbu_proj/internal/domain/errors"
@@ -38,10 +40,7 @@ func (u *UseCase) Login(ctx context.Context, login, password string) (model.Sess
 	if err := ctx.Err(); err != nil {
 		return model.Session{}, err
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)); err != nil {
-		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
-			return model.Session{}, domainerrors.ErrInvalidCredentials
-		}
+	if err := verifyPassword(hash, password); err != nil {
 		return model.Session{}, err
 	}
 
@@ -54,4 +53,26 @@ func (u *UseCase) Login(ctx context.Context, login, password string) (model.Sess
 		return model.Session{}, err
 	}
 	return model.Session{UserID: userID, Token: token, ExpiresAt: expiresAt}, nil
+}
+
+func verifyPassword(hash, password string) error {
+	if strings.HasPrefix(hash, "$argon2id$") {
+		match, err := argon2id.ComparePasswordAndHash(password, hash)
+		if err != nil {
+			return err
+		}
+		if !match {
+			return domainerrors.ErrInvalidCredentials
+		}
+		return nil
+	}
+	// Previously registered bcrypt passwords never exceeded 72 bytes.
+	if len(password) > 72 {
+		return domainerrors.ErrInvalidCredentials
+	}
+	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+		return domainerrors.ErrInvalidCredentials
+	}
+	return err
 }

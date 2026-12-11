@@ -1,7 +1,7 @@
-export type ApplicationStatus = "Approved" | "Submitted" | "In Review";
+export type ApplicationStatus = "approved" | "submitted" | "on_work" | "rejected";
 
 interface StoryStep {
-  date: string;
+  date: string | null;
   label: string;
   note: string;
   done: boolean;
@@ -15,5 +15,5 @@ export interface Application {
   date: string;
   summary: string;
   story: StoryStep[];
-  documents?: readonly { name: string; size: number }[];
+  documents?: readonly { id: number; name: string; size: number }[];
 }

@@ -8,7 +8,7 @@ import (
 func Application(a model.Application) *gen.Application {
 	documents := make([]gen.ApplicationDocument, 0, len(a.Documents))
 	for _, doc := range a.Documents {
-		documents = append(documents, gen.ApplicationDocument{Name: doc.Name, Size: doc.Size})
+		documents = append(documents, gen.ApplicationDocument{ID: gen.DocumentId(doc.ID), Name: doc.Name, Size: doc.Size})
 	}
 	steps := a.Story()
 	story := make([]gen.ApplicationStoryStep, 0, len(steps))
@@ -41,10 +41,6 @@ func ApplicationList(applications []model.Application) *gen.GetApplicationListOK
 
 func ApplicationFilter(filter gen.GetApplicationListFilter) model.Status {
 	return model.Status(filter)
-}
-
-func UserRole(role gen.UserRole) model.Role {
-	return model.Role(role)
 }
 
 func ApplicationCreate(req *gen.ApplicationCreateMultipart) (model.Fields, []model.Upload) {

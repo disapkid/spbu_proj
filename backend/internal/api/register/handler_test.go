@@ -3,7 +3,6 @@ package register
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 
 	domainerrors "spbu_proj/internal/domain/errors"
@@ -13,7 +12,7 @@ import (
 
 func TestRegisterPassesNormalizedFieldsAndUnchangedPassword(t *testing.T) {
 	want := model.Registration{Login: "Alice", Name: "Алиса", Surname: "Иванова", NotificationEmail: "alice@example.org"}
-	const password = " password "
+	const password = " Яяяя1! "
 	handler := New(func(_ context.Context, fields model.Registration, gotPassword string) (string, error) {
 		if fields != want || gotPassword != password {
 			t.Fatal("unexpected registration input")
@@ -34,17 +33,27 @@ func TestRegisterRejectsInvalidInput(t *testing.T) {
 		name    string
 		makeBad func(*gen.RegisterRequest)
 	}{
-		{"short password", func(req *gen.RegisterRequest) { req.Password = "short" }},
-		{"password over 72 bytes", func(req *gen.RegisterRequest) { req.Password = strings.Repeat("я", 37) }},
 		{"blank name", func(req *gen.RegisterRequest) { req.Name = " " }},
+		{"name with digit", func(req *gen.RegisterRequest) { req.Name = "A1" }},
+		{"surname with other script", func(req *gen.RegisterRequest) { req.Surname = "李" }},
+		{"email without domain suffix", func(req *gen.RegisterRequest) { req.Email = "user@domain" }},
 		{"invalid email", func(req *gen.RegisterRequest) { req.Email = "not-an-email" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			req := gen.RegisterRequest{Login: "alice", Password: "password", Name: "Алиса", Surname: "Иванова", Email: "alice@example.org"}
+			req := gen.RegisterRequest{Login: "alice", Password: "Abcdef1!", Name: "Алиса", Surname: "Иванова", Email: "alice@example.org"}
 			tc.makeBad(&req)
 			if _, err := New(nil).Register(t.Context(), &req); !errors.Is(err, domainerrors.ErrInvalidRequest) {
 				t.Fatalf("got error %v, want invalid request", err)
 			}
 		})
+	}
+}
+
+func TestRegisterRequiresEachPasswordCategory(t *testing.T) {
+	for _, password := range []string{"abcdef9!", "ABCDEF9!", "Abcdefg!", "Abcdef9 ", "Abcd1!🙂"} {
+		req := &gen.RegisterRequest{Login: "user", Name: "Имя", Surname: "Иванов", Email: "test@example.org", Password: password}
+		if _, err := New(nil).Register(t.Context(), req); !errors.Is(err, domainerrors.ErrInvalidPassword) {
+			t.Fatalf("expected invalid password error, got %v", err)
+		}
 	}
 }

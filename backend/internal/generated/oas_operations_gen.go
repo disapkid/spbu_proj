@@ -7,7 +7,9 @@ type OperationName = string
 
 const (
 	CheckLoginOperation                  OperationName = "CheckLogin"
+	DownloadApplicationDocumentOperation OperationName = "DownloadApplicationDocument"
 	GetApplicationListOperation          OperationName = "GetApplicationList"
+	GetAvatarOperation                   OperationName = "GetAvatar"
 	GetPersonalDataOperation             OperationName = "GetPersonalData"
 	LoginOperation                       OperationName = "Login"
 	PatchAdminApplicationStatusOperation OperationName = "PatchAdminApplicationStatus"

@@ -12,7 +12,7 @@ export function mountApplicationForm(
   const summary = getElement("app-summary", HTMLTextAreaElement);
   const submitButton = getElement("submit-application", HTMLButtonElement);
   const errorMessage = getElement("application-error", HTMLParagraphElement);
-  const attachments = mountAttachmentField();
+  const attachments = mountAttachmentField("documents");
 
   for (const field of [title, summary]) {
     field.addEventListener("input", () => field.setCustomValidity(""));
@@ -31,6 +31,13 @@ export function mountApplicationForm(
       return;
     }
 
+    const files = attachments.getFiles();
+    if (files.some(file => !file.size || file.size > 10 * 1024 ** 2) ||
+        files.reduce((total, file) => total + file.size, 0) > 25 * 1024 ** 2) {
+      errorMessage.textContent = "Каждый файл должен быть непустым и до 10 МиБ, все вложения вместе — до 25 МиБ.";
+      errorMessage.hidden = false;
+      return;
+    }
     submitButton.disabled = true;
     submitButton.textContent = "Отправляем…";
     attachments.setDisabled(true);
@@ -41,10 +48,10 @@ export function mountApplicationForm(
       application = await submitApplication({
         title: title.value,
         summary: summary.value,
-        documents: attachments.getFiles(),
+        documents: files,
       });
-    } catch {
-      errorMessage.textContent = "Не удалось подать заявку. Попробуйте ещё раз.";
+    } catch (error) {
+      errorMessage.textContent = error instanceof Error ? error.message : "Не удалось подать заявку.";
       errorMessage.hidden = false;
       return;
     } finally {

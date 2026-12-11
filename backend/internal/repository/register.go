@@ -7,6 +7,16 @@ import (
 	"spbu_proj/internal/domain/model"
 )
 
+const (
+	insertUserQuery = `
+	INSERT INTO users (id, login, password_hash) VALUES (?, ?, ?)
+	ON CONFLICT(login) DO NOTHING`
+
+	insertUserProfileQuery = `
+	INSERT INTO user_data (user_id, name, surname, role, department, email, term)
+	VALUES (?, ?, ?, '', '', ?, '')`
+)
+
 func (s *SQLite) CreateAccount(ctx context.Context, userID string, fields model.Registration, passwordHash string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -14,9 +24,7 @@ func (s *SQLite) CreateAccount(ctx context.Context, userID string, fields model.
 	}
 	defer tx.Rollback()
 
-	result, err := tx.ExecContext(ctx, `
-		INSERT INTO users (id, login, password_hash) VALUES (?, ?, ?)
-		ON CONFLICT(login) DO NOTHING`, userID, fields.Login, passwordHash)
+	result, err := tx.ExecContext(ctx, insertUserQuery, userID, fields.Login, passwordHash)
 	if err != nil {
 		return err
 	}
@@ -30,9 +38,7 @@ func (s *SQLite) CreateAccount(ctx context.Context, userID string, fields model.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO user_data (user_id, name, surname, role, department, email, term)
-		VALUES (?, ?, ?, '', '', ?, '')`, userID, fields.Name, fields.Surname, fields.NotificationEmail); err != nil {
+	if _, err := tx.ExecContext(ctx, insertUserProfileQuery, userID, fields.Name, fields.Surname, fields.NotificationEmail); err != nil {
 		return err
 	}
 	return tx.Commit()

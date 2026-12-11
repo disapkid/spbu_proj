@@ -23,7 +23,7 @@ func (h LoginHandler) Login(ctx context.Context, req *gen.LoginRequest) (gen.Log
 		return nil, err
 	}
 	login, err := request.NormalizeLogin(req.Login)
-	if err != nil || req.Password == "" || len(req.Password) > 72 {
+	if err != nil || req.Password == "" {
 		return nil, domainerrors.ErrInvalidRequest
 	}
 	session, err := h.login(ctx, login, req.Password)

@@ -1,28 +1,30 @@
-package get_application_list
+package get_application_list_test
 
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"spbu_proj/internal/api/get_application_list"
+	"spbu_proj/internal/api/internal/apitest"
+	"strings"
 	"testing"
 
 	"spbu_proj/internal/api/internal/request"
-	domainerrors "spbu_proj/internal/domain/errors"
 	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
 )
 
 func TestGetApplicationListPassesRoleFilterAndAccess(t *testing.T) {
-	handler := New(func(_ context.Context, access model.UserAccess, role model.Role, status model.Status) ([]model.Application, error) {
-		if access != (model.UserAccess{AuthenticatedID: "admin", RequestedID: ""}) ||
-			role != model.RoleAdmin || status != model.OnWork {
-			t.Fatalf("unexpected arguments: %+v, %q, %q", access, role, status)
+	handler := get_application_list.New(func(_ context.Context, user model.SessionUser, requestedID string, status model.Status) ([]model.Application, error) {
+		if user != (model.SessionUser{ID: "admin", Role: model.RoleAdmin}) || requestedID != "" || status != model.OnWork {
+			t.Fatalf("unexpected arguments: %+v, %q, %q", user, requestedID, status)
 		}
 		return []model.Application{{ID: 42, Status: model.OnWork}}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), "admin")
+	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "admin", Role: model.RoleAdmin})
 	res, err := handler.GetApplicationList(ctx, gen.GetApplicationListParams{
-		XUserRole: gen.UserRoleAdmin,
-		Filter:    "on_work",
+		Filter: "on_work",
 	})
 	result, ok := res.(*gen.GetApplicationListOKApplicationJSON)
 	if err != nil || !ok || len(*result) != 1 || (*result)[0].ID != 42 || (*result)[0].Status != "on_work" {
@@ -31,15 +33,15 @@ func TestGetApplicationListPassesRoleFilterAndAccess(t *testing.T) {
 }
 
 func TestGetApplicationListReturnsAnEmptyArray(t *testing.T) {
-	handler := New(func(_ context.Context, access model.UserAccess, role model.Role, status model.Status) ([]model.Application, error) {
-		if access.RequestedID != "alice" || role != model.RoleTeacher || status != "" {
-			t.Fatalf("expected teacher role with alice and empty filter, got %+v, %q, %q", access, role, status)
+	handler := get_application_list.New(func(_ context.Context, user model.SessionUser, requestedID string, status model.Status) ([]model.Application, error) {
+		if requestedID != "alice" || user.ID != "alice" || status != "" {
+			t.Fatalf("expected teacher role with alice and empty filter, got %+v, %q, %q", user, requestedID, status)
 		}
 		return nil, nil
 	})
-	res, err := handler.GetApplicationList(t.Context(), gen.GetApplicationListParams{
-		UserId:    gen.NewOptString("alice"),
-		XUserRole: gen.UserRoleTeacher,
+	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice", Role: model.RoleTeacher})
+	res, err := handler.GetApplicationList(ctx, gen.GetApplicationListParams{
+		UserId: gen.NewOptString("alice"),
 	})
 	result, ok := res.(*gen.GetApplicationListOKApplicationJSON)
 	if err != nil || !ok || *result == nil || len(*result) != 0 {
@@ -47,27 +49,54 @@ func TestGetApplicationListReturnsAnEmptyArray(t *testing.T) {
 	}
 }
 
-func TestGetApplicationListRejectsInvalidRoleOrMissingTeacherUserId(t *testing.T) {
-	handler := New(func(context.Context, model.UserAccess, model.Role, model.Status) ([]model.Application, error) {
-		t.Fatal("invalid request reached the use case")
-		return nil, nil
-	})
-	for _, params := range []gen.GetApplicationListParams{
-		{UserId: gen.NewOptString("alice"), XUserRole: "unknown"},
-		{XUserRole: gen.UserRoleTeacher},
-		{UserId: gen.NewOptString(" "), XUserRole: gen.UserRoleTeacher},
-	} {
-		res, err := handler.GetApplicationList(t.Context(), params)
-		if res != nil || !errors.Is(err, domainerrors.ErrInvalidParams) {
-			t.Fatalf("expected invalid params error for %+v, got %v, %v", params, res, err)
-		}
-	}
-}
-
 func TestHandlerStopsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := New(nil).GetApplicationList(ctx, gen.GetApplicationListParams{}); !errors.Is(err, context.Canceled) {
+	if _, err := get_application_list.New(nil).GetApplicationList(ctx, gen.GetApplicationListParams{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled context, got %v", err)
 	}
+}
+
+func TestApplicationListBySession(t *testing.T) {
+	server, db, _ := apitest.NewServer(t, "../../../migrations")
+
+	contentType, body := apitest.ApplicationForm(t)
+	aliceApp := apitest.Decode[gen.Application](t, apitest.Send(t, server, "PUT", "/api/v1/applications?userId=alice", "alice-token", contentType, body, http.StatusOK))
+	contentType, body = apitest.ApplicationForm(t)
+	bobApp := apitest.Decode[gen.Application](t, apitest.Send(t, server, "PUT", "/api/v1/applications?userId=bob", "bob-token", contentType, body, http.StatusOK))
+	// A previously submitted application remains visible after the author becomes an admin.
+	var adminAppID int64
+	if err := db.QueryRow(`INSERT INTO applications (user_id, title, description) VALUES ('admin', 'Previous', 'Summary') RETURNING id`).Scan(&adminAppID); err != nil {
+		t.Fatal(err)
+	}
+
+	apitest.Send(t, server, "PATCH", fmt.Sprintf("/api/v1/admin/applications/%d/status", bobApp.ID),
+		"admin-token", "application/json", strings.NewReader(`{"status":"on_work"}`), http.StatusOK)
+
+	assertList := func(token, roleHeader, filter string, want ...gen.ApplicationNumber) {
+		t.Helper()
+		res := apitest.SendWithRole(t, server, "GET", "/api/v1/applications?filter="+filter, token, roleHeader, "", nil, http.StatusOK)
+		list := apitest.Decode[[]gen.Application](t, res)
+		if len(list) != len(want) {
+			t.Fatalf("got %d applications, want %v", len(list), want)
+		}
+		for i, id := range want {
+			if list[i].ID != id {
+				t.Fatalf("application %d: got %d, want %d", i, list[i].ID, id)
+			}
+		}
+		if filter == "on_work" && len(list) > 0 && list[0].Department != "Кафедра 2" {
+			t.Fatalf("unexpected department: %q", list[0].Department)
+		}
+	}
+	all := []gen.ApplicationNumber{gen.ApplicationNumber(adminAppID), bobApp.ID, aliceApp.ID}
+	assertList("admin-token", "", "", all...)
+	assertList("admin-token", "", "on_work", bobApp.ID)
+	assertList("alice-token", "", "", aliceApp.ID)
+	assertList("alice-token", "", "on_work")
+	assertList("alice-token", "admin", "", aliceApp.ID)
+	assertList("admin-token", "teacher", "", all...)
+	apitest.Send(t, server, "GET", "/api/v1/applications?userId=alice&filter=", "admin-token", "", nil, http.StatusForbidden)
+	apitest.ExecSQL(t, db, "UPDATE user_data SET role = ? WHERE user_id = ?", "teacher", "admin")
+	assertList("admin-token", "", "", gen.ApplicationNumber(adminAppID))
 }

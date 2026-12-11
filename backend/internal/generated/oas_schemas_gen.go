@@ -3,6 +3,7 @@
 package generated
 
 import (
+	"io"
 	"time"
 
 	"github.com/go-faster/errors"
@@ -153,9 +154,15 @@ func (s *ApplicationCreateMultipart) SetDocuments(val []ht.MultipartFile) {
 
 // Ref: #/components/schemas/ApplicationDocument
 type ApplicationDocument struct {
-	Name string `json:"name"`
+	ID   DocumentId `json:"id"`
+	Name string     `json:"name"`
 	// Размер файла в байтах.
 	Size int64 `json:"size"`
+}
+
+// GetID returns the value of ID.
+func (s *ApplicationDocument) GetID() DocumentId {
+	return s.ID
 }
 
 // GetName returns the value of Name.
@@ -166,6 +173,11 @@ func (s *ApplicationDocument) GetName() string {
 // GetSize returns the value of Size.
 func (s *ApplicationDocument) GetSize() int64 {
 	return s.Size
+}
+
+// SetID sets the value of ID.
+func (s *ApplicationDocument) SetID(val DocumentId) {
+	s.ID = val
 }
 
 // SetName sets the value of Name.
@@ -373,6 +385,73 @@ type CheckLoginNoContent struct{}
 
 func (*CheckLoginNoContent) checkLoginRes() {}
 
+type DocumentId int64
+
+type DownloadApplicationDocumentBadRequest Error
+
+func (*DownloadApplicationDocumentBadRequest) downloadApplicationDocumentRes() {}
+
+type DownloadApplicationDocumentInternalServerError Error
+
+func (*DownloadApplicationDocumentInternalServerError) downloadApplicationDocumentRes() {}
+
+type DownloadApplicationDocumentNotFound Error
+
+func (*DownloadApplicationDocumentNotFound) downloadApplicationDocumentRes() {}
+
+type DownloadApplicationDocumentOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s DownloadApplicationDocumentOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// DownloadApplicationDocumentOKHeaders wraps DownloadApplicationDocumentOK with response headers.
+type DownloadApplicationDocumentOKHeaders struct {
+	CacheControl       string
+	ContentDisposition string
+	Response           DownloadApplicationDocumentOK
+}
+
+// GetCacheControl returns the value of CacheControl.
+func (s *DownloadApplicationDocumentOKHeaders) GetCacheControl() string {
+	return s.CacheControl
+}
+
+// GetContentDisposition returns the value of ContentDisposition.
+func (s *DownloadApplicationDocumentOKHeaders) GetContentDisposition() string {
+	return s.ContentDisposition
+}
+
+// GetResponse returns the value of Response.
+func (s *DownloadApplicationDocumentOKHeaders) GetResponse() DownloadApplicationDocumentOK {
+	return s.Response
+}
+
+// SetCacheControl sets the value of CacheControl.
+func (s *DownloadApplicationDocumentOKHeaders) SetCacheControl(val string) {
+	s.CacheControl = val
+}
+
+// SetContentDisposition sets the value of ContentDisposition.
+func (s *DownloadApplicationDocumentOKHeaders) SetContentDisposition(val string) {
+	s.ContentDisposition = val
+}
+
+// SetResponse sets the value of Response.
+func (s *DownloadApplicationDocumentOKHeaders) SetResponse(val DownloadApplicationDocumentOK) {
+	s.Response = val
+}
+
+func (*DownloadApplicationDocumentOKHeaders) downloadApplicationDocumentRes() {}
+
 // Ref: #/components/schemas/Error
 type Error struct {
 	// Описание ошибки для клиента.
@@ -391,6 +470,7 @@ func (s *Error) SetMessage(val string) {
 
 // Ref: #/components/schemas/FacultyProfile
 type FacultyProfile struct {
+	// UUID пользователя.
 	ID         string            `json:"id"`
 	Name       string            `json:"name"`
 	Initials   string            `json:"initials"`
@@ -554,6 +634,55 @@ type GetApplicationListOKApplicationJSON []Application
 
 func (*GetApplicationListOKApplicationJSON) getApplicationListRes() {}
 
+type GetAvatarBadRequest Error
+
+func (*GetAvatarBadRequest) getAvatarRes() {}
+
+type GetAvatarForbidden Error
+
+func (*GetAvatarForbidden) getAvatarRes() {}
+
+type GetAvatarInternalServerError Error
+
+func (*GetAvatarInternalServerError) getAvatarRes() {}
+
+// GetAvatarNoContent is response for GetAvatar operation.
+type GetAvatarNoContent struct{}
+
+func (*GetAvatarNoContent) getAvatarRes() {}
+
+type GetAvatarOKImageJpeg struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GetAvatarOKImageJpeg) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GetAvatarOKImageJpeg) getAvatarRes() {}
+
+type GetAvatarOKImagePNG struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GetAvatarOKImagePNG) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*GetAvatarOKImagePNG) getAvatarRes() {}
+
 type GetPersonalDataBadRequest Error
 
 func (*GetPersonalDataBadRequest) getPersonalDataRes() {}
@@ -606,6 +735,7 @@ func (s *LoginRequest) SetPassword(val string) {
 
 // Ref: #/components/schemas/LoginResponse
 type LoginResponse struct {
+	// UUID пользователя.
 	UserId    string    `json:"userId"`
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -872,6 +1002,10 @@ type PutApplicationBadRequest Error
 
 func (*PutApplicationBadRequest) putApplicationRes() {}
 
+type PutApplicationConflict Error
+
+func (*PutApplicationConflict) putApplicationRes() {}
+
 type PutApplicationForbidden Error
 
 func (*PutApplicationForbidden) putApplicationRes() {}
@@ -936,11 +1070,16 @@ func (*RegisterInternalServerError) registerRes() {}
 // Ref: #/components/schemas/RegisterRequest
 type RegisterRequest struct {
 	Login AccountLogin `json:"login"`
-	// Минимум 8 символов и максимум 72 байта.
-	Password string            `json:"password"`
-	Name     string            `json:"name"`
-	Surname  string            `json:"surname"`
-	Email    NotificationEmail `json:"email"`
+	// Минимум 8 символов. Обязательны заглавная буква,
+	// строчная буква, десятичная цифра и спецсимвол (знак
+	// пунктуации или символ Unicode).
+	Password string `json:"password"`
+	// Только буквы латиницы или кириллицы.
+	Name string `json:"name"`
+	// Только буквы латиницы или кириллицы.
+	Surname string `json:"surname"`
+	// Рабочий адрес с доменом вида company.ru.
+	Email string `json:"email"`
 }
 
 // GetLogin returns the value of Login.
@@ -964,7 +1103,7 @@ func (s *RegisterRequest) GetSurname() string {
 }
 
 // GetEmail returns the value of Email.
-func (s *RegisterRequest) GetEmail() NotificationEmail {
+func (s *RegisterRequest) GetEmail() string {
 	return s.Email
 }
 
@@ -989,12 +1128,13 @@ func (s *RegisterRequest) SetSurname(val string) {
 }
 
 // SetEmail sets the value of Email.
-func (s *RegisterRequest) SetEmail(val NotificationEmail) {
+func (s *RegisterRequest) SetEmail(val string) {
 	s.Email = val
 }
 
 // Ref: #/components/schemas/RegisterResponse
 type RegisterResponse struct {
+	// UUID пользователя.
 	UserId string `json:"userId"`
 }
 
@@ -1036,51 +1176,11 @@ func (s *UnauthorizedHeaders) SetResponse(val Error) {
 	s.Response = val
 }
 
+func (*UnauthorizedHeaders) downloadApplicationDocumentRes() {}
 func (*UnauthorizedHeaders) getApplicationListRes()          {}
+func (*UnauthorizedHeaders) getAvatarRes()                   {}
 func (*UnauthorizedHeaders) getPersonalDataRes()             {}
 func (*UnauthorizedHeaders) patchAdminApplicationStatusRes() {}
 func (*UnauthorizedHeaders) patchApplicationRes()            {}
 func (*UnauthorizedHeaders) putApplicationRes()              {}
 func (*UnauthorizedHeaders) putAvatarRes()                   {}
-
-// Ref: #/components/schemas/UserRole
-type UserRole string
-
-const (
-	UserRoleAdmin   UserRole = "admin"
-	UserRoleTeacher UserRole = "teacher"
-)
-
-// AllValues returns all UserRole values.
-func (UserRole) AllValues() []UserRole {
-	return []UserRole{
-		UserRoleAdmin,
-		UserRoleTeacher,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UserRole) MarshalText() ([]byte, error) {
-	switch s {
-	case UserRoleAdmin:
-		return []byte(s), nil
-	case UserRoleTeacher:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UserRole) UnmarshalText(data []byte) error {
-	switch UserRole(data) {
-	case UserRoleAdmin:
-		*s = UserRoleAdmin
-		return nil
-	case UserRoleTeacher:
-		*s = UserRoleTeacher
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}

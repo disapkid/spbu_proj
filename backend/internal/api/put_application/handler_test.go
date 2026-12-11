@@ -1,4 +1,4 @@
-package put_application
+package put_application_test
 
 import (
 	"context"
@@ -9,7 +9,9 @@ import (
 
 	ht "github.com/ogen-go/ogen/http"
 
+	"spbu_proj/internal/api/internal/apitest"
 	"spbu_proj/internal/api/internal/request"
+	putapplication "spbu_proj/internal/api/put_application"
 	domainerrors "spbu_proj/internal/domain/errors"
 	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
@@ -17,7 +19,7 @@ import (
 
 func TestPutApplicationPassesNormalizedFieldsAndVerifiedUpload(t *testing.T) {
 	const document = "%PDF-1.7\n"
-	handler := New(func(_ context.Context, access model.UserAccess, fields model.Fields, uploads []model.Upload) (model.Application, error) {
+	handler := putapplication.New(func(_ context.Context, access model.UserAccess, fields model.Fields, uploads []model.Upload) (model.Application, error) {
 		if access != (model.UserAccess{AuthenticatedID: "alice", RequestedID: "alice"}) ||
 			fields != (model.Fields{Title: "Title", Summary: "Summary"}) {
 			t.Fatalf("unexpected arguments: %+v, %+v", access, fields)
@@ -31,7 +33,7 @@ func TestPutApplicationPassesNormalizedFieldsAndVerifiedUpload(t *testing.T) {
 		}
 		return model.Application{ID: 42, Fields: fields}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), "alice")
+	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice"})
 	res, err := handler.PutApplication(ctx, &gen.ApplicationCreateMultipart{
 		Title: " Title ", Summary: " Summary ",
 		Documents: []ht.MultipartFile{{
@@ -46,7 +48,7 @@ func TestPutApplicationPassesNormalizedFieldsAndVerifiedUpload(t *testing.T) {
 }
 
 func TestPutApplicationRejectsInvalidInput(t *testing.T) {
-	handler := New(func(context.Context, model.UserAccess, model.Fields, []model.Upload) (model.Application, error) {
+	handler := putapplication.New(func(context.Context, model.UserAccess, model.Fields, []model.Upload) (model.Application, error) {
 		t.Fatal("invalid request reached the use case")
 		return model.Application{}, nil
 	})
@@ -75,7 +77,7 @@ func TestPutApplicationRejectsInvalidInput(t *testing.T) {
 func TestHandlerStopsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := New(nil).PutApplication(ctx, &gen.ApplicationCreateMultipart{}, gen.PutApplicationParams{}); !errors.Is(err, context.Canceled) {
+	if _, err := putapplication.New(nil).PutApplication(ctx, &gen.ApplicationCreateMultipart{}, gen.PutApplicationParams{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled context, got %v", err)
 	}
 }
@@ -106,7 +108,28 @@ func TestPutApplicationStopsValidatingUploadsOnCancellation(t *testing.T) {
 			},
 		},
 	}
-	if _, err := New(nil).PutApplication(ctx, req, gen.PutApplicationParams{}); !errors.Is(err, context.Canceled) {
+	if _, err := putapplication.New(nil).PutApplication(ctx, req, gen.PutApplicationParams{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled context, got %v", err)
+	}
+}
+
+func TestAdminSubmissionRejectedBeforeReadingBody(t *testing.T) {
+	server, db, objects := apitest.NewServer(t, "../../../migrations")
+	// The existing token must reflect a role change immediately.
+	apitest.ExecSQL(t, db, "UPDATE user_data SET role = 'admin' WHERE user_id = 'alice'")
+	for _, header := range []string{"", "teacher"} {
+		body := readerFunc(func([]byte) (int, error) {
+			t.Fatal("request body read for an administrator")
+			return 0, io.EOF
+		})
+		res := apitest.SendWithRole(t, server, "PUT", "/api/v1/applications?userId=alice", "alice-token", header,
+			"multipart/form-data; boundary=test", body, 409)
+		if got := apitest.Decode[gen.Error](t, res).Message; got != domainerrors.ErrAdminCannotSubmit.Error() {
+			t.Fatalf("unexpected conflict message: %q", got)
+		}
+	}
+	var count int
+	if err := db.QueryRow("SELECT count(*) FROM applications").Scan(&count); err != nil || count != 0 || len(objects) != 0 {
+		t.Fatalf("unexpected effects: applications=%d objects=%d err=%v", count, len(objects), err)
 	}
 }

@@ -6,12 +6,13 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/ogen-go/ogen/ogenerrors"
 
 	"spbu_proj/internal/api/check_login"
+	"spbu_proj/internal/api/download_application_document"
 	"spbu_proj/internal/api/get_application_list"
+	"spbu_proj/internal/api/get_avatar"
 	"spbu_proj/internal/api/get_personal_data"
 	"spbu_proj/internal/api/login"
 	"spbu_proj/internal/api/patch_admin_application_status"
@@ -25,7 +26,9 @@ import (
 	"spbu_proj/internal/generated"
 	"spbu_proj/internal/usecase/authenticate"
 	checklogin "spbu_proj/internal/usecase/check_login"
+	download "spbu_proj/internal/usecase/download_application_document"
 	listapplications "spbu_proj/internal/usecase/get_application_list"
+	getavatar "spbu_proj/internal/usecase/get_avatar"
 	getprofile "spbu_proj/internal/usecase/get_personal_data"
 	loginuser "spbu_proj/internal/usecase/login"
 	patchstatus "spbu_proj/internal/usecase/patch_admin_application_status"
@@ -38,6 +41,8 @@ import (
 const avatarPath = "/api/v1/personal-data/avatar"
 
 type UseCases struct {
+	DownloadDocument        *download.UseCase
+	GetAvatar               *getavatar.UseCase
 	PutAvatar               *putavatar.UseCase
 	Register                *registeruser.UseCase
 	CheckLogin              *checklogin.UseCase
@@ -51,6 +56,8 @@ type UseCases struct {
 }
 
 type handler struct {
+	download_application_document.DownloadDocumentHandler
+	get_avatar.GetAvatarHandler
 	register.RegisterHandler
 	check_login.CheckLoginHandler
 	login.LoginHandler
@@ -64,6 +71,8 @@ type handler struct {
 
 func NewServer(useCases UseCases) (http.Handler, error) {
 	httpHandler := handler{
+		DownloadDocumentHandler:            download_application_document.New(useCases.DownloadDocument.Download),
+		GetAvatarHandler:                   get_avatar.New(useCases.GetAvatar.GetAvatar),
 		PutAvatarHandler:                   put_avatar.New(useCases.PutAvatar.PutAvatar),
 		RegisterHandler:                    register.New(useCases.Register.Register),
 		CheckLoginHandler:                  check_login.New(useCases.CheckLogin.CheckLogin),
@@ -89,7 +98,7 @@ func NewServer(useCases UseCases) (http.Handler, error) {
 		}
 		switch r.Method {
 		case http.MethodGet:
-			if r.URL.Path == "/api/v1/auth/check-login" {
+			if r.URL.Path == "/api/v1/auth/check-login" || r.URL.Path == avatarPath {
 				w.Header().Set("Cache-Control", "no-store")
 			}
 		case http.MethodPut:
@@ -119,6 +128,8 @@ func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 	switch {
 	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
 		// Keep the generic error response for interrupted requests.
+	case errors.Is(err, domainerrors.ErrAdminCannotSubmit):
+		status, responseErr = http.StatusConflict, domainerrors.ErrAdminCannotSubmit
 	case errors.As(err, &securityError) && errors.Is(err, domainerrors.ErrInternal):
 		status, responseErr = http.StatusInternalServerError, domainerrors.ErrInternal
 	case errors.As(err, &securityError):
@@ -127,7 +138,6 @@ func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 	case errors.As(err, &paramsError):
 		query := r.URL.Query()
 		if paramsError.OperationName() == generated.GetApplicationListOperation &&
-			(r.Header.Get("X-User-Role") == string(model.RoleAdmin) || strings.TrimSpace(query.Get("userId")) != "") &&
 			errors.As(err, &paramError) && paramError.Name == "filter" && !query.Has("filter") {
 			status, responseErr = http.StatusNotFound, domainerrors.ErrMissingFilter
 		} else {
@@ -149,6 +159,8 @@ func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 		status, responseErr = http.StatusForbidden, domainerrors.ErrAdminForbidden
 	case errors.Is(err, domainerrors.ErrProfileNotFound):
 		status, responseErr = http.StatusNotFound, domainerrors.ErrProfileNotFound
+	case errors.Is(err, domainerrors.ErrDocumentNotFound):
+		status, responseErr = http.StatusNotFound, domainerrors.ErrDocumentNotFound
 	case errors.Is(err, domainerrors.ErrApplicationNotFound):
 		status, responseErr = http.StatusNotFound, domainerrors.ErrApplicationNotFound
 	case errors.As(err, &invalid):

@@ -17,6 +17,9 @@ func New(putAvatar func(context.Context, model.UserAccess, model.Upload) error) 
 }
 
 func (h PutAvatarHandler) PutAvatar(ctx context.Context, req *gen.PutAvatarReq, params gen.PutAvatarParams) (gen.PutAvatarRes, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	file := req.Avatar
 	upload := model.Upload{Name: file.Name, Size: file.Size, Body: file.File}
 	if err := h.putAvatar(ctx, request.UserAccess(ctx, params.UserId), upload); err != nil {

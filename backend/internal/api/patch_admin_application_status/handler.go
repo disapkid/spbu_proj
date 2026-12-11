@@ -30,7 +30,7 @@ func (h PatchAdminApplicationStatusHandler) PatchAdminApplicationStatus(
 	if !status.Valid() {
 		return nil, domainerrors.ErrInvalidStatus
 	}
-	application, err := h.patchStatus(ctx, request.AuthenticatedUser(ctx), id, status)
+	application, err := h.patchStatus(ctx, request.AuthenticatedUser(ctx).ID, id, status)
 	if err != nil {
 		return nil, err
 	}

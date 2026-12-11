@@ -1,3 +1,10 @@
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /src
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM golang:1.27.5-trixie AS build
 
 WORKDIR /src
@@ -15,12 +22,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -o 10001 -g 10001 /var/lib/spbu
 
+COPY --from=frontend /src/dist/ /app/frontend/
 COPY --from=build /out/spbu-api /usr/local/bin/spbu-api
 COPY --from=migrations /usr/local/bin/goose /usr/local/bin/goose
 COPY backend/migrations/ /app/migrations/
 COPY docker/start-api.sh /usr/local/bin/start-api
 
-ENV APP_HTTP_ADDR=0.0.0.0:8080 \
+ENV APP_FRONTEND_DIR=/app/frontend \
+    APP_HTTP_ADDR=0.0.0.0:8080 \
     APP_SQLITE_PATH=/var/lib/spbu/app.db
 USER 10001:10001
 EXPOSE 8080

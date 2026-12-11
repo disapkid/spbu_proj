@@ -11,13 +11,13 @@ const viewTitles: Record<View, string> = {
 
 export function mountShell() {
   const topbarTitle = getElement("topbar-title", HTMLDivElement);
-  const topbarCta = getElement("topbar-cta", HTMLButtonElement);
+  const topbarCta = document.querySelector<HTMLButtonElement>("#topbar-cta");
   const sections = document.querySelectorAll<HTMLElement>(".view");
   const navButtons = document.querySelectorAll<HTMLButtonElement>(".nav-btn");
   const toast = getElement("toast", HTMLDivElement);
   let toastTimeout: number | undefined;
 
-  function showView(view: View): void {
+  function showView(view: View, focusHeading = true): void {
     sections.forEach((section) => section.classList.toggle("active", section.id === `view-${view}`));
     navButtons.forEach((button) => {
       const active = button.dataset.nav === view;
@@ -30,8 +30,8 @@ export function mountShell() {
     });
 
     topbarTitle.textContent = viewTitles[view];
-    topbarCta.hidden = view === "form";
-    getElement(`heading-${view}`, HTMLHeadingElement).focus();
+    if (topbarCta) topbarCta.hidden = view === "form";
+    if (focusHeading) getElement(`heading-${view}`, HTMLHeadingElement).focus();
   }
 
   for (const view of views) {
@@ -42,7 +42,7 @@ export function mountShell() {
       });
     });
   }
-  topbarCta.addEventListener("click", () => showView("form"));
+  topbarCta?.addEventListener("click", () => showView("form"));
 
   function showToast(message: string): void {
     toast.textContent = message;

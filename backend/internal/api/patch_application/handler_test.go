@@ -19,7 +19,7 @@ func TestPatchApplicationPassesOnlySuppliedFields(t *testing.T) {
 		}
 		return model.Application{ID: id, Fields: model.Fields{Title: *changes.Title}}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), "alice")
+	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice"})
 	res, err := handler.PatchApplication(ctx,
 		&gen.ApplicationPatch{Title: gen.NewOptApplicationTitle(" Title ")},
 		gen.PatchApplicationParams{UserId: "alice", ApplicationNumber: 42})

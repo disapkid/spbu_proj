@@ -6,6 +6,7 @@
   --bg-tile: #f5f3f4;
   --bg-portrait: #d5d1c5;
 
+  --restricted-ink: #8a2323;
   --ink-primary: #080808;
   --ink-black: #000000;
   --ink-muted: #666666;
@@ -175,6 +176,12 @@ html, body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.avatar-dot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .user-meta {
@@ -592,7 +599,7 @@ html, body {
 }
 
 .form-error {
-  color: #8a2323;
+  color: var(--restricted-ink);
   font-size: 13px;
 }
 
@@ -724,6 +731,27 @@ html, body {
 
 .story-documents ul {
   padding-left: 20px;
+}
+
+.document-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.document-row span {
+  line-height: 20px;
+  padding-block: 6px;
+}
+
+.document-row .filter-chip {
+  /* The first row has 34px above it and 24px below the last row. */
+  transform: translateY(-5px);
+}
+
+.story-documents li + li {
+  margin-top: 6px;
 }
 
 /* Private Account View */
@@ -880,7 +908,7 @@ html, body {
   transform: translateY(0);
 }
 
-/* Sign-in and HTTP error previews */
+/* Sign-in and registration */
 .app-shell[hidden],
 .portal-shell[hidden] {
   display: none;
@@ -926,8 +954,7 @@ html, body {
   color: var(--ink-muted);
 }
 
-.portal-field-head,
-.portal-error-banner {
+.portal-field-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -973,37 +1000,9 @@ html, body {
   margin-top: 12px;
 }
 
-.portal-login-footer {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.portal-error {
-  width: min(100%, 640px);
-}
-
-.portal-code {
-  font-family: ui-monospace, monospace;
-}
-
-.portal-error-banner .portal-code {
-  font-size: clamp(48px, 10vw, 64px);
-  font-weight: 700;
-  line-height: 1;
-}
-
 .portal-tag-error {
   background: #f9e4e4;
-  color: #8a2323;
-}
-
-.portal-error-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  color: var(--restricted-ink);
 }
 
 .portal-footer {
@@ -1030,9 +1029,6 @@ html, body {
     padding-inline: 20px;
   }
 
-  .portal-error-actions .pill {
-    width: 100%;
-  }
 }
 
 @keyframes rowIn {
@@ -1098,4 +1094,29 @@ html, body {
   .privacy-row {
     flex-wrap: wrap;
   }
+}
+
+#start-edit, #edit-application {
+  margin-top: 16px;
+}
+
+#edit-application[hidden] {
+  display: none;
+}
+
+.field-feedback {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.field-feedback:empty {
+  margin: 0;
+  display: none;
+}
+.field-feedback.invalid {
+  color: var(--restricted-ink);
+}
+#register-login-feedback.invalid {
+  border: 1px solid currentColor;
+  border-radius: var(--radius-field);
+  padding: 6px 10px;
 }

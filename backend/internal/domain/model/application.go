@@ -53,6 +53,7 @@ type Application struct {
 }
 
 type Document struct {
+	ID                     int64
 	Key, Name, ContentType string
 	Size                   int64
 }

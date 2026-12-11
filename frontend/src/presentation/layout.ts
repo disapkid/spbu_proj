@@ -1,12 +1,13 @@
+import { attachmentField } from "./attachment-field.js";
 import { statusLabels } from "./application-status.js";
 
-export const layout = `
-<div class="app-shell" id="application-shell" hidden>
+export function workspaceLayout(isAdmin: boolean): string {
+  return `
   <!-- Sidebar -->
   <aside class="sidebar" aria-label="Основная навигация">
     <div class="sidebar-top">
       <div class="brand-bar">
-        <a href="#applications" class="monogram" data-nav="applications">I.N.S</a>
+        <a href="#applications" class="monogram" data-nav="applications">Заявочница</a>
       </div>
       <nav class="nav-group" aria-label="Разделы">
         <button class="nav-btn active" aria-current="page" data-nav="applications" type="button">
@@ -17,6 +18,7 @@ export const layout = `
           </svg>
           Заявки
         </button>
+${isAdmin ? "" : `
         <button class="nav-btn" data-nav="form" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"></path>
@@ -25,7 +27,7 @@ export const layout = `
             <line x1="9.5" y1="14.5" x2="14.5" y2="14.5"></line>
           </svg>
           Новая заявка
-        </button>
+        </button>`}
         <button class="nav-btn" data-nav="account" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="8" r="4"></circle>
@@ -37,7 +39,10 @@ export const layout = `
     </div>
 
     <button class="sidebar-footer" data-nav="account" type="button" aria-label="Открыть личный кабинет">
-      <span class="avatar-dot" data-profile="initials"></span>
+      <span class="avatar-dot">
+        <span data-profile="initials"></span>
+        <img id="sidebar-portrait" alt="" hidden>
+      </span>
       <span class="user-meta">
         <span class="user-name" data-profile="name"></span>
         <span class="user-dept" data-profile="department"></span>
@@ -49,9 +54,10 @@ export const layout = `
   <div class="main">
     <header class="topbar">
       <div class="topbar-title" id="topbar-title">Заявки</div>
+${isAdmin ? "" : `
       <div class="topbar-actions">
         <button class="pill pill-primary pill-sm" id="topbar-cta" type="button">+ Новая заявка</button>
-      </div>
+      </div>`}
     </header>
 
     <main class="workspace">
@@ -64,9 +70,10 @@ export const layout = `
           </div>
           <div class="filter-strip" role="group" aria-label="Фильтр по статусу">
             <button class="filter-chip active" aria-pressed="true" data-filter="all" type="button">Все</button>
-            <button class="filter-chip" aria-pressed="false" data-filter="Approved" type="button">${statusLabels.Approved}</button>
-            <button class="filter-chip" aria-pressed="false" data-filter="Submitted" type="button">${statusLabels.Submitted}</button>
-            <button class="filter-chip" aria-pressed="false" data-filter="In Review" type="button">${statusLabels["In Review"]}</button>
+            <button class="filter-chip" aria-pressed="false" data-filter="approved" type="button">${statusLabels.approved}</button>
+            <button class="filter-chip" aria-pressed="false" data-filter="submitted" type="button">${statusLabels.submitted}</button>
+            <button class="filter-chip" aria-pressed="false" data-filter="on_work" type="button">${statusLabels.on_work}</button>
+            <button class="filter-chip" aria-pressed="false" data-filter="rejected" type="button">${statusLabels.rejected}</button>
           </div>
         </div>
 
@@ -98,7 +105,19 @@ export const layout = `
               </svg>
             </button>
           </div>
+          <form id="review-application" hidden>
+            <label for="next-status">Новый статус</label>
+            <select id="next-status"></select>
+            <button class="pill pill-outline pill-sm" type="submit">Изменить статус</button>
+          </form>
+          <p id="story-feedback" role="status"></p>
           <div class="story-timeline" id="story-timeline"></div>
+          <form id="edit-application" class="field" hidden>
+            <label for="edit-title">Название заявки</label><input id="edit-title" required>
+            <label for="edit-summary">Краткое описание</label><textarea id="edit-summary" required></textarea>
+            <button class="pill pill-outline pill-sm" type="submit">Сохранить изменения</button>
+          </form>
+          <button class="pill pill-outline pill-sm" id="start-edit" type="button" hidden>Редактировать</button>
           <div class="story-documents" id="story-documents" hidden>
             <h2>Подтверждающие документы</h2>
             <ul id="story-document-list"></ul>
@@ -106,6 +125,7 @@ export const layout = `
         </div>
       </section>
 
+${isAdmin ? "" : `
       <!-- VIEW 2: APPLICATION FORM -->
       <section class="view" id="view-form" aria-labelledby="heading-form">
         <div class="view-header">
@@ -131,21 +151,11 @@ export const layout = `
               <textarea id="app-summary" name="summary" placeholder="Опишите проект, сроки и необходимые ресурсы." required></textarea>
             </div>
 
-            <fieldset class="attachment-field" id="attachment-field">
-              <legend>Подтверждающие документы</legend>
-              <div class="drop-zone" id="document-drop-zone">
-                <p id="document-drop-hint">Перетащите файлы сюда</p>
-                <button class="pill pill-outline pill-sm" id="choose-documents" type="button" aria-describedby="document-drop-hint">
-                  Выбрать файлы
-                </button>
-                <input id="application-documents" name="documents" type="file" multiple hidden>
-              </div>
-              <ul class="attachment-list" id="attachment-list" aria-live="polite"></ul>
-            </fieldset>
+            ${attachmentField("documents", "Подтверждающие документы", ".pdf,.png,.jpg,.jpeg", true)}
             <p class="form-error" id="application-error" role="alert" hidden></p>
           </div>
         </form>
-      </section>
+      </section>`}
 
       <!-- VIEW 3: PRIVATE ACCOUNT -->
       <section class="view" id="view-account" aria-labelledby="heading-account">
@@ -163,7 +173,6 @@ export const layout = `
               <span class="portrait-initials" aria-hidden="true" data-profile="initials"></span>
               <img
                 id="faculty-portrait"
-                src="https://tryjuice.ai/api/photos/c4d7e15c-5880-4c03-9eed-78baf47d4c4d/0.jpg"
                 alt="Портрет преподавателя"
                 hidden
               >
@@ -200,28 +209,18 @@ export const layout = `
             </div>
 
             <div class="info-card">
-              <div class="privacy-row">
-                <div class="privacy-left">
-                  <div class="shield-tile" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"></path>
-                      <polyline points="9 12 11 14 15 10"></polyline>
-                    </svg>
-                  </div>
-                  <div>
-                    <div class="info-card-title">Демонстрационный кабинет</div>
-                    <div class="privacy-description">В кабинете показан пример профиля преподавателя.</div>
-                  </div>
-                </div>
-                <span class="tag tag-approved">Демо</span>
-              </div>
+              <form id="avatar-form" class="field">
+                ${attachmentField("avatar", "Аватар · PNG или JPEG, до 40 МБ", ".png,.jpg,.jpeg")}
+                <button class="pill pill-outline pill-sm" type="submit">Сохранить аватар</button>
+                <p id="avatar-feedback" role="status"></p>
+              </form>
             </div>
           </div>
         </div>
       </section>
     </main>
   </div>
-</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 `;
+}

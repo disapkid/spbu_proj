@@ -18,7 +18,9 @@ import (
 	"spbu_proj/internal/storage"
 	"spbu_proj/internal/usecase/authenticate"
 	checklogin "spbu_proj/internal/usecase/check_login"
+	download "spbu_proj/internal/usecase/download_application_document"
 	listapplications "spbu_proj/internal/usecase/get_application_list"
+	getavatar "spbu_proj/internal/usecase/get_avatar"
 	getprofile "spbu_proj/internal/usecase/get_personal_data"
 	"spbu_proj/internal/usecase/login"
 	patchstatus "spbu_proj/internal/usecase/patch_admin_application_status"
@@ -59,6 +61,8 @@ func run(ctx context.Context) error {
 		Authenticate:            authenticate.New(db),
 		ListApplications:        listapplications.New(db),
 		ReadProfile:             getprofile.New(db),
+		DownloadDocument:        download.New(db, objects),
+		GetAvatar:               getavatar.New(db, objects),
 		PutAvatar:               putavatar.New(db, objects),
 		CreateApplication:       putapplication.New(db, objects),
 		EditApplication:         patchapplication.New(db),
@@ -68,9 +72,17 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("initialize HTTP server: %w", err)
 	}
 
+	mux := http.NewServeMux()
+	mux.Handle("/api/", handler)
+	frontend := http.FileServer(http.Dir(envOr("APP_FRONTEND_DIR", "frontend/dist")))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		frontend.ServeHTTP(w, r)
+	})
+
 	server := &http.Server{
 		Addr:              envOr("APP_HTTP_ADDR", "127.0.0.1:8080"),
-		Handler:           handler,
+		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      90 * time.Second,

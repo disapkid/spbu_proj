@@ -13,10 +13,6 @@ const (
 	RoleTeacher Role = "teacher"
 )
 
-func (r Role) Valid() bool {
-	return r == RoleAdmin || r == RoleTeacher
-}
-
 type Profile struct {
 	ID, Name, Surname, NotificationEmail, Department, Role, Term string
 }

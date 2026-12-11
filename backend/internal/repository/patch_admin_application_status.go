@@ -9,6 +9,15 @@ import (
 	"spbu_proj/internal/domain/model"
 )
 
+const (
+	applicationStatusQuery = `SELECT status FROM applications WHERE id = ?`
+
+	updateApplicationStatusQuery = `
+	UPDATE applications
+	SET status = ?, reviewer_id = ?
+	WHERE id = ? AND status = ?`
+)
+
 func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, status model.Status) (model.Application, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -17,7 +26,7 @@ func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, 
 	defer tx.Rollback()
 
 	var current model.Status
-	err = tx.QueryRowContext(ctx, `SELECT status FROM applications WHERE id = ?`, id).Scan(&current)
+	err = tx.QueryRowContext(ctx, applicationStatusQuery, id).Scan(&current)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.Application{}, domainerrors.ErrApplicationNotFound
 	}
@@ -28,10 +37,7 @@ func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, 
 		return model.Application{}, domainerrors.ErrInvalidStatusTransition
 	}
 
-	result, err := tx.ExecContext(ctx, `
-		UPDATE applications
-		SET status = ?, reviewer_id = ?
-		WHERE id = ? AND status = ?`, status, reviewerID, id, current)
+	result, err := tx.ExecContext(ctx, updateApplicationStatusQuery, status, reviewerID, id, current)
 	if err != nil {
 		return model.Application{}, err
 	}

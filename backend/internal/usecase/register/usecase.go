@@ -2,9 +2,9 @@ package register
 
 import (
 	"context"
-	"crypto/rand"
 
-	"golang.org/x/crypto/bcrypt"
+	"github.com/alexedwards/argon2id"
+	"github.com/google/uuid"
 
 	"spbu_proj/internal/domain/model"
 )
@@ -25,16 +25,22 @@ func (u *UseCase) Register(ctx context.Context, fields model.Registration, passw
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := argon2id.CreateHash(password, &argon2id.Params{
+		Memory: 64 * 1024, Iterations: 3, Parallelism: 1, SaltLength: 16, KeyLength: 32,
+	})
 	if err != nil {
 		return "", err
 	}
 
-	userID := rand.Text()
+	id, err := uuid.NewRandom()
+	if err != nil {
+		return "", err
+	}
+	userID := id.String()
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if err := u.repo.CreateAccount(ctx, userID, fields, string(hash)); err != nil {
+	if err := u.repo.CreateAccount(ctx, userID, fields, hash); err != nil {
 		return "", err
 	}
 	return userID, nil

@@ -1,17 +1,31 @@
+import { mountStoryActions, type StoryActions } from "./story-actions.js";
 import type { Application, ApplicationStatus } from "../domain/application.js";
 import { statusLabels } from "./application-status.js";
 import { getElement } from "./dom.js";
 
 type Filter = ApplicationStatus | "all";
-const filters: Filter[] = ["all", "Approved", "Submitted", "In Review"];
+const filters: Filter[] = ["all", "approved", "submitted", "on_work", "rejected"];
+const dayAndMonth = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric", month: "long", timeZone: "UTC",
+});
+
+export function formatApplicationDate(isoDate: string | null): string {
+  if (isoDate === null) return "—";
+  const date = new Date(isoDate);
+  return `${dayAndMonth.format(date)} ${date.getUTCFullYear()}`;
+}
 
 const statusClasses: Record<ApplicationStatus, string> = {
-  Approved: "tag-approved",
-  Submitted: "tag-submitted",
-  "In Review": "tag-review",
+  approved: "tag-approved",
+  submitted: "tag-submitted",
+  rejected: "portal-tag-error",
+  on_work: "tag-review",
 };
 
-export function mountApplications(listApplications: () => Promise<readonly Application[]>) {
+export function mountApplications(
+  listApplications: (filter: ApplicationStatus | "") => Promise<readonly Application[]>,
+  isAdmin: boolean, actions: StoryActions, showToast: (message: string) => void,
+) {
   const tbody = getElement("applications-tbody", HTMLTableSectionElement);
   const storyPanel = getElement("story-panel", HTMLDivElement);
   const storyTitle = getElement("story-title", HTMLDivElement);
@@ -34,39 +48,38 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
     return cell;
   }
 
-  let loading = false;
-  let loadFailed = false;
+  let revision = 0;
+  const storyActions = mountStoryActions(actions, updated => {
+    showToast("Изменения сохранены");
+    void load(selectedId === updated.id ? updated.id : undefined);
+  });
 
-  function showLoadError(): void {
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "cell-title";
-    retry.textContent = "Повторить";
-    retry.addEventListener("click", () => void load());
-    const cell = renderMessage("Не удалось загрузить заявки. ");
-    cell.append(retry);
-  }
-
-  async function load(): Promise<void> {
-    loading = true;
-    renderTable();
+  async function load(openId?: number): Promise<void> {
+    const current = ++revision;
+    closeStory();
+    applications = [];
+    renderMessage("Загружаем заявки…");
     try {
-      const loaded = await listApplications();
-      const knownIds = new Set(applications.map((application) => application.id));
-      applications.push(...loaded.filter((application) => !knownIds.has(application.id)));
-      loadFailed = false;
-    } catch {
-      loadFailed = true;
-    } finally {
-      loading = false;
+      const loaded = await listApplications(activeFilter === "all" ? "" : activeFilter);
+      if (revision !== current) return;
+      applications = [...loaded];
       renderTable();
+      const selected = applications.find(row => row.id === openId);
+      if (selected) openStory(selected);
+    } catch (error) {
+      if (revision !== current) return;
+      const cell = renderMessage(error instanceof Error ? error.message : "Не удалось загрузить заявки.");
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "cell-title";
+      retry.textContent = "Повторить";
+      retry.onclick = () => void load();
+      cell.append(" ", retry);
     }
   }
 
   function showSubmitted(application: Application): void {
-    applications = [application, ...applications.filter(({ id }) => id !== application.id)];
-    setFilter("all");
-    openStory(application);
+    setFilter("all", application.id);
   }
 
   function textDiv(className: string, text: string): HTMLDivElement {
@@ -85,28 +98,14 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
   }
 
   function renderTable(): void {
-    if (applications.length === 0 && loading) {
-      renderMessage("Загружаем заявки…");
-      return;
-    }
-
-    if (applications.length === 0 && loadFailed) {
-      showLoadError();
-      return;
-    }
-
-    const visibleApplications = applications.filter(
-      (application) => activeFilter === "all" || application.status === activeFilter,
-    );
-
     tbody.replaceChildren();
 
-    if (visibleApplications.length === 0) {
+    if (applications.length === 0) {
       renderMessage("Нет заявок с таким статусом.");
       return;
     }
 
-    visibleApplications.forEach((application, index) => {
+    applications.forEach((application, index) => {
       const row = tbody.insertRow();
       row.dataset.id = String(application.id);
       row.style.animationDelay = `${index * 20}ms`;
@@ -129,7 +128,7 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
 
       const date = row.insertCell();
       date.className = "cell-mono";
-      date.textContent = application.date;
+      date.textContent = formatApplicationDate(application.date);
 
       row.addEventListener("click", () => openStory(application));
     });
@@ -137,23 +136,56 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
     updateSelection();
   }
 
+  function renderDocument(applicationId: number, documentInfo: { id: number; name: string }): HTMLLIElement {
+    const item = document.createElement("li");
+    const row = document.createElement("div");
+    row.className = "document-row";
+    const name = document.createElement("span");
+    name.textContent = documentInfo.name;
+    const download = document.createElement("button");
+    download.type = "button";
+    download.className = "filter-chip";
+    download.textContent = "Скачать";
+    download.setAttribute("aria-label", `Скачать ${documentInfo.name}`);
+    download.addEventListener("click", async () => {
+      download.disabled = true;
+      download.textContent = "Скачиваем…";
+      try {
+        const file = await actions.downloadDocument(applicationId, documentInfo.id);
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = documentInfo.name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : "Не удалось скачать файл.");
+      } finally {
+        download.disabled = false;
+        download.textContent = "Скачать";
+      }
+    });
+    row.append(name, download);
+    item.append(row);
+    return item;
+  }
+
   function openStory(application: Application): void {
     selectedId = application.id;
+    storyActions.select(application, isAdmin);
     storyTitle.textContent = application.title;
     storySummary.textContent = application.summary;
     const documents = application.documents ?? [];
-    storyDocumentList.replaceChildren(...documents.map((documentInfo) => {
-      const item = document.createElement("li");
-      item.textContent = documentInfo.name;
-      return item;
-    }));
+    storyDocumentList.replaceChildren(...documents.map(file => renderDocument(application.id, file)));
     storyDocuments.hidden = documents.length === 0;
     storyTimeline.replaceChildren(...application.story.map((step) => {
       const element = document.createElement("div");
       element.className = "story-step";
       element.classList.toggle("done", step.done);
       element.append(
-        textDiv("step-date", step.date),
+        textDiv("step-date", formatApplicationDate(step.date)),
         textDiv("step-label", step.label),
         textDiv("step-note", step.note),
       );
@@ -165,6 +197,7 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
 
   function closeStory(): void {
     selectedId = null;
+    storyActions.select(null, false);
     storyPanel.classList.remove("open");
     updateSelection();
   }
@@ -175,7 +208,7 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
     selectedButton?.focus();
   });
 
-  function setFilter(filter: Filter): void {
+  function setFilter(filter: Filter, openId?: number): void {
     activeFilter = filter;
     filterButtons.forEach((button) => {
       const active = button.dataset.filter === filter;
@@ -183,11 +216,7 @@ export function mountApplications(listApplications: () => Promise<readonly Appli
       button.setAttribute("aria-pressed", String(active));
     });
 
-    const selected = applications.find((application) => application.id === selectedId);
-    if (selected && filter !== "all" && selected.status !== filter) {
-      closeStory();
-    }
-    renderTable();
+    void load(openId);
   }
 
   filterButtons.forEach((button) => {

@@ -22,14 +22,33 @@ func (UnimplementedHandler) CheckLogin(ctx context.Context, params CheckLoginPar
 	return r, ht.ErrNotImplemented
 }
 
+// DownloadApplicationDocument implements download_application_document operation.
+//
+// Доступно автору заявки и администратору.
+// Пользователь определяется по Bearer-токену.
+//
+// GET /applications/{applicationNumber}/documents/{documentId}
+func (UnimplementedHandler) DownloadApplicationDocument(ctx context.Context, params DownloadApplicationDocumentParams) (r DownloadApplicationDocumentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetApplicationList implements get_application_list operation.
 //
-// Для роли teacher возвращаются только заявки
-// пользователя (требуется userId), для роли admin — все
-// заявки (userId не требуется, роль проверяется в профиле).
+// Сервер определяет владельца сессии и актуальную роль
+// по Bearer-токену. Администратор получает все заявки,
+// остальные пользователи — свои.
 //
 // GET /applications
 func (UnimplementedHandler) GetApplicationList(ctx context.Context, params GetApplicationListParams) (r GetApplicationListRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAvatar implements get_avatar operation.
+//
+// Получить сохранённый аватар пользователя.
+//
+// GET /personal-data/avatar
+func (UnimplementedHandler) GetAvatar(ctx context.Context, params GetAvatarParams) (r GetAvatarRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -74,9 +93,10 @@ func (UnimplementedHandler) PatchApplication(ctx context.Context, req *Applicati
 
 // PutApplication implements put_application operation.
 //
-// Клиент проверяет поля формы перед отправкой. Сервер
-// проверяет данные и присваивает новой заявке номер и
-// статус submitted.
+// Роль определяется сервером по профилю владельца
+// Bearer-токена. Администратор получает 409 до разбора
+// формы. Новой заявке сервер присваивает номер и статус
+// submitted.
 //
 // PUT /applications
 func (UnimplementedHandler) PutApplication(ctx context.Context, req *ApplicationCreateMultipart, params PutApplicationParams) (r PutApplicationRes, _ error) {

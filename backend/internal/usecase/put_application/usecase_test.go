@@ -41,10 +41,11 @@ func (s testObjectStore) Delete(ctx context.Context, key string) error {
 func TestPutApplicationRequiresAccessAndProfile(t *testing.T) {
 	profileError := errors.New("profile lookup failed")
 	for _, tc := range []struct {
-		name, authenticatedID string
-		profileError, want    error
+		name, authenticatedID, role string
+		profileError, want          error
 	}{
 		{name: "forbidden", authenticatedID: "bob", want: domainerrors.ErrForbidden},
+		{name: "admin cannot submit", authenticatedID: "alice", role: string(model.RoleAdmin), want: domainerrors.ErrAdminCannotSubmit},
 		{name: "missing profile", authenticatedID: "alice", profileError: domainerrors.ErrProfileNotFound, want: domainerrors.ErrMissingProfile},
 		{name: "profile lookup failed", authenticatedID: "alice", profileError: profileError, want: profileError},
 	} {
@@ -53,7 +54,7 @@ func TestPutApplicationRequiresAccessAndProfile(t *testing.T) {
 				if tc.authenticatedID != "alice" || userID != "alice" {
 					t.Fatalf("unexpected profile lookup for %q", userID)
 				}
-				return model.Profile{}, tc.profileError
+				return model.Profile{Role: tc.role}, tc.profileError
 			}}
 			_, err := New(repo, testObjectStore{}).PutApplication(t.Context(),
 				model.UserAccess{AuthenticatedID: tc.authenticatedID, RequestedID: "alice"},

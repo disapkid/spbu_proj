@@ -8,7 +8,7 @@ import (
 )
 
 type Repository interface {
-	SessionUserID(ctx context.Context, tokenHash string, now time.Time) (string, error)
+	SessionUser(ctx context.Context, tokenHash string, now time.Time) (model.SessionUser, error)
 }
 
 type UseCase struct {
@@ -19,9 +19,9 @@ func New(repo Repository) *UseCase {
 	return &UseCase{repo: repo}
 }
 
-func (u *UseCase) Authenticate(ctx context.Context, token string) (string, error) {
+func (u *UseCase) Authenticate(ctx context.Context, token string) (model.SessionUser, error) {
 	if err := ctx.Err(); err != nil {
-		return "", err
+		return model.SessionUser{}, err
 	}
-	return u.repo.SessionUserID(ctx, model.SessionTokenHash(token), time.Now())
+	return u.repo.SessionUser(ctx, model.SessionTokenHash(token), time.Now())
 }

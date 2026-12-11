@@ -1,11 +1,26 @@
 import { getElement } from "./dom.js";
 
-export function mountAttachmentField() {
-  const field = getElement("attachment-field", HTMLFieldSetElement);
-  const zone = getElement("document-drop-zone", HTMLDivElement);
-  const input = getElement("application-documents", HTMLInputElement);
-  const chooseButton = getElement("choose-documents", HTMLButtonElement);
-  const list = getElement("attachment-list", HTMLUListElement);
+export function attachmentField(id: string, label: string, accept: string, multiple = false): string {
+  const hint = multiple ? "Перетащите файлы сюда" : "Перетащите файл сюда";
+  return `<fieldset class="attachment-field" id="${id}">
+    <legend>${label}</legend>
+    <div class="drop-zone" id="${id}-zone">
+      <p id="${id}-hint">${hint}</p>
+      <button class="pill pill-outline pill-sm" id="${id}-choose" type="button" aria-describedby="${id}-hint">
+        ${multiple ? "Выбрать файлы" : "Выбрать файл"}
+      </button>
+      <input id="${id}-input" type="file" accept="${accept}" ${multiple ? "multiple" : ""} hidden>
+    </div>
+    <ul class="attachment-list" id="${id}-list" aria-live="polite"></ul>
+  </fieldset>`;
+}
+
+export function mountAttachmentField(id: string) {
+  const field = getElement(id, HTMLFieldSetElement);
+  const zone = getElement(id + "-zone", HTMLDivElement);
+  const input = getElement(id + "-input", HTMLInputElement);
+  const chooseButton = getElement(id + "-choose", HTMLButtonElement);
+  const list = getElement(id + "-list", HTMLUListElement);
 
   let files: File[] = [];
   let dragDepth = 0;
@@ -32,6 +47,13 @@ export function mountAttachmentField() {
     }));
   }
 
+  function select(selection: FileList): void {
+    if (field.disabled || selection.length === 0) return;
+    if (input.multiple) files.push(...selection);
+    else files = [selection[0]];
+    render();
+  }
+
   function resetDrag(): void {
     dragDepth = 0;
     zone.classList.remove("is-dragging");
@@ -39,10 +61,7 @@ export function mountAttachmentField() {
 
   chooseButton.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
-    if (input.files && !field.disabled) {
-      files.push(...input.files);
-      render();
-    }
+    if (input.files) select(input.files);
     input.value = "";
   });
 
@@ -78,10 +97,7 @@ export function mountAttachmentField() {
     }
     event.preventDefault();
     resetDrag();
-    if (!field.disabled) {
-      files.push(...event.dataTransfer.files);
-      render();
-    }
+    select(event.dataTransfer.files);
   });
 
   return {

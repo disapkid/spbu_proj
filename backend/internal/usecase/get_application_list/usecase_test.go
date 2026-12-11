@@ -11,13 +11,8 @@ import (
 )
 
 type stubRepo struct {
-	profile func(context.Context, string) (model.Profile, error)
 	list    func(context.Context, string, model.Status) ([]model.Application, error)
 	listAll func(context.Context, model.Status) ([]model.Application, error)
-}
-
-func (s stubRepo) Profile(ctx context.Context, userID string) (model.Profile, error) {
-	return s.profile(ctx, userID)
 }
 
 func (s stubRepo) List(ctx context.Context, userID string, status model.Status) ([]model.Application, error) {
@@ -38,122 +33,26 @@ func TestGetApplicationList(t *testing.T) {
 		authenticatedID string
 		requestedID     string
 		role            model.Role
-		profile         model.Profile
-		profileErr      error
 		listErr         error
 		listAllErr      error
 		want            []model.Application
 		wantError       error
 	}{
-		{
-			name:            "teacher lists own applications",
-			authenticatedID: "alice",
-			requestedID:     "alice",
-			role:            model.RoleTeacher,
-			want:            ownWant,
-		},
-		{
-			name:            "admin with teacher role lists own applications",
-			authenticatedID: "admin",
-			requestedID:     "admin",
-			role:            model.RoleTeacher,
-			want:            ownWant,
-		},
-		{
-			name:            "admin lists all applications without userId",
-			authenticatedID: "admin",
-			requestedID:     "",
-			role:            model.RoleAdmin,
-			profile:         model.Profile{ID: "admin", Role: "admin"},
-			want:            allWant,
-		},
-		{
-			name:            "admin lists all applications with matching userId",
-			authenticatedID: "admin",
-			requestedID:     "admin",
-			role:            model.RoleAdmin,
-			profile:         model.Profile{ID: "admin", Role: "admin"},
-			want:            allWant,
-		},
-		{
-			name:            "admin with mismatched userId is forbidden",
-			authenticatedID: "admin",
-			requestedID:     "alice",
-			role:            model.RoleAdmin,
-			wantError:       domainerrors.ErrForbidden,
-		},
-		{
-			name:            "teacher without userId is rejected",
-			authenticatedID: "alice",
-			requestedID:     "",
-			role:            model.RoleTeacher,
-			wantError:       domainerrors.ErrInvalidParams,
-		},
-		{
-			name:            "non-admin requesting admin role without userId is forbidden",
-			authenticatedID: "alice",
-			requestedID:     "",
-			role:            model.RoleAdmin,
-			profile:         model.Profile{ID: "alice", Role: "teacher"},
-			wantError:       domainerrors.ErrAdminForbidden,
-		},
-		{
-			name:            "missing profile requesting admin role is forbidden",
-			authenticatedID: "missing",
-			requestedID:     "missing",
-			role:            model.RoleAdmin,
-			profileErr:      domainerrors.ErrProfileNotFound,
-			wantError:       domainerrors.ErrAdminForbidden,
-		},
-		{
-			name:            "mismatched userId is forbidden",
-			authenticatedID: "bob",
-			requestedID:     "alice",
-			role:            model.RoleTeacher,
-			wantError:       domainerrors.ErrForbidden,
-		},
-		{
-			name:            "invalid role is rejected",
-			authenticatedID: "alice",
-			requestedID:     "alice",
-			role:            model.Role("invalid"),
-			wantError:       domainerrors.ErrInvalidParams,
-		},
-		{
-			name:            "teacher repository error propagates",
-			authenticatedID: "alice",
-			requestedID:     "alice",
-			role:            model.RoleTeacher,
-			listErr:         repoErr,
-			wantError:       repoErr,
-		},
-		{
-			name:            "admin profile error propagates",
-			authenticatedID: "admin",
-			requestedID:     "admin",
-			role:            model.RoleAdmin,
-			profileErr:      repoErr,
-			wantError:       repoErr,
-		},
-		{
-			name:            "admin listAll error propagates",
-			authenticatedID: "admin",
-			requestedID:     "admin",
-			role:            model.RoleAdmin,
-			profile:         model.Profile{ID: "admin", Role: "admin"},
-			listAllErr:      repoErr,
-			wantError:       repoErr,
-		},
+		{name: "teacher", authenticatedID: "alice", role: model.RoleTeacher, want: ownWant},
+		{name: "teacher with matching userId", authenticatedID: "alice", requestedID: "alice", role: model.RoleTeacher, want: ownWant},
+		{name: "unassigned role", authenticatedID: "alice", want: ownWant},
+		{name: "legacy role", authenticatedID: "alice", role: "Доцент", want: ownWant},
+		{name: "admin", authenticatedID: "admin", role: model.RoleAdmin, want: allWant},
+		{name: "admin with matching userId", authenticatedID: "admin", requestedID: "admin", role: model.RoleAdmin, want: allWant},
+		{name: "no authenticated user", role: model.RoleAdmin, wantError: domainerrors.ErrUnauthorized},
+		{name: "teacher with mismatched userId", authenticatedID: "alice", requestedID: "bob", role: model.RoleTeacher, wantError: domainerrors.ErrForbidden},
+		{name: "admin with mismatched userId", authenticatedID: "admin", requestedID: "bob", role: model.RoleAdmin, wantError: domainerrors.ErrForbidden},
+		{name: "teacher repository error", authenticatedID: "alice", role: model.RoleTeacher, listErr: repoErr, wantError: repoErr},
+		{name: "admin repository error", authenticatedID: "admin", role: model.RoleAdmin, listAllErr: repoErr, wantError: repoErr},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			repo := stubRepo{
-				profile: func(gotCtx context.Context, userID string) (model.Profile, error) {
-					if gotCtx != ctx || userID != tc.authenticatedID {
-						t.Fatalf("unexpected profile lookup for %q", userID)
-					}
-					return tc.profile, tc.profileErr
-				},
 				list: func(gotCtx context.Context, userID string, status model.Status) ([]model.Application, error) {
 					if gotCtx != ctx || userID != tc.authenticatedID || status != model.OnWork {
 						t.Fatalf("unexpected List call: %q, %q", userID, status)
@@ -173,10 +72,7 @@ func TestGetApplicationList(t *testing.T) {
 					return allWant, nil
 				},
 			}
-			got, err := New(repo).GetApplicationList(ctx, model.UserAccess{
-				AuthenticatedID: tc.authenticatedID,
-				RequestedID:     tc.requestedID,
-			}, tc.role, model.OnWork)
+			got, err := New(repo).GetApplicationList(ctx, model.SessionUser{ID: tc.authenticatedID, Role: tc.role}, tc.requestedID, model.OnWork)
 			if !errors.Is(err, tc.wantError) {
 				t.Fatalf("got error %v, want %v", err, tc.wantError)
 			}
@@ -190,8 +86,8 @@ func TestGetApplicationList(t *testing.T) {
 func TestUseCaseStopsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	access := model.UserAccess{AuthenticatedID: "alice", RequestedID: "alice"}
-	if _, err := New(nil).GetApplicationList(ctx, access, model.RoleTeacher, model.OnWork); !errors.Is(err, context.Canceled) {
+	user := model.SessionUser{ID: "alice", Role: model.RoleTeacher}
+	if _, err := New(nil).GetApplicationList(ctx, user, "", model.OnWork); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled context, got %v", err)
 	}
 }

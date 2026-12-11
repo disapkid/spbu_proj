@@ -14,14 +14,27 @@ type Handler interface {
 	//
 	// GET /auth/check-login
 	CheckLogin(ctx context.Context, params CheckLoginParams) (CheckLoginRes, error)
+	// DownloadApplicationDocument implements download_application_document operation.
+	//
+	// Доступно автору заявки и администратору.
+	// Пользователь определяется по Bearer-токену.
+	//
+	// GET /applications/{applicationNumber}/documents/{documentId}
+	DownloadApplicationDocument(ctx context.Context, params DownloadApplicationDocumentParams) (DownloadApplicationDocumentRes, error)
 	// GetApplicationList implements get_application_list operation.
 	//
-	// Для роли teacher возвращаются только заявки
-	// пользователя (требуется userId), для роли admin — все
-	// заявки (userId не требуется, роль проверяется в профиле).
+	// Сервер определяет владельца сессии и актуальную роль
+	// по Bearer-токену. Администратор получает все заявки,
+	// остальные пользователи — свои.
 	//
 	// GET /applications
 	GetApplicationList(ctx context.Context, params GetApplicationListParams) (GetApplicationListRes, error)
+	// GetAvatar implements get_avatar operation.
+	//
+	// Получить сохранённый аватар пользователя.
+	//
+	// GET /personal-data/avatar
+	GetAvatar(ctx context.Context, params GetAvatarParams) (GetAvatarRes, error)
 	// GetPersonalData implements get_personal_data operation.
 	//
 	// Получить данные личного кабинета.
@@ -51,9 +64,10 @@ type Handler interface {
 	PatchApplication(ctx context.Context, req *ApplicationPatch, params PatchApplicationParams) (PatchApplicationRes, error)
 	// PutApplication implements put_application operation.
 	//
-	// Клиент проверяет поля формы перед отправкой. Сервер
-	// проверяет данные и присваивает новой заявке номер и
-	// статус submitted.
+	// Роль определяется сервером по профилю владельца
+	// Bearer-токена. Администратор получает 409 до разбора
+	// формы. Новой заявке сервер присваивает номер и статус
+	// submitted.
 	//
 	// PUT /applications
 	PutApplication(ctx context.Context, req *ApplicationCreateMultipart, params PutApplicationParams) (PutApplicationRes, error)

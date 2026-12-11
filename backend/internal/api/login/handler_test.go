@@ -3,7 +3,6 @@ package login
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -36,7 +35,6 @@ func TestLoginRejectsInvalidInput(t *testing.T) {
 	for _, req := range []gen.LoginRequest{
 		{Login: " ", Password: "password"},
 		{Login: "alice"},
-		{Login: "alice", Password: strings.Repeat("x", 73)},
 	} {
 		if res, err := handler.Login(t.Context(), &req); res != nil || !errors.Is(err, domainerrors.ErrInvalidRequest) {
 			t.Fatalf("expected invalid request, got %v, %v", res, err)
