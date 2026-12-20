@@ -1,5 +1,12 @@
 # Заявки на премирование
 
+[![CI](https://img.shields.io/github/actions/workflow/status/disapkid/spbu_proj/ci.yml?branch=main&event=push&label=CI&logo=githubactions&logoColor=white)](https://github.com/disapkid/spbu_proj/actions/workflows/ci.yml?query=branch%3Amain)
+[![Покрытие Go](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdisapkid%2Fspbu_proj%2Fbadges%2Fcoverage.json)](memory-bank/playbook.md#покрытие-go)
+[![Go](https://img.shields.io/github/go-mod/go-version/disapkid/spbu_proj?filename=backend%2Fgo.mod&label=Go&logo=go&logoColor=white&color=00ADD8)](backend/go.mod)
+[![TypeScript](https://img.shields.io/github/package-json/dependency-version/disapkid/spbu_proj/dev/typescript?filename=frontend%2Fpackage.json&label=TypeScript&logo=typescript&logoColor=white&color=3178C6)](frontend/package.json)
+[![Docker](https://img.shields.io/github/check-runs/disapkid/spbu_proj/main?nameFilter=%D0%A1%D0%B1%D0%BE%D1%80%D0%BA%D0%B0%20Docker%20%D0%B8%20%D0%BF%D1%80%D0%BE%D0%B2%D0%B5%D1%80%D0%BA%D0%B0%20%D0%BF%D1%80%D0%B8%D0%BB%D0%BE%D0%B6%D0%B5%D0%BD%D0%B8%D1%8F&label=Docker&logo=docker&logoColor=white)](https://github.com/disapkid/spbu_proj/actions/workflows/ci.yml?query=branch%3Amain)
+[![Лицензия](https://img.shields.io/github/license/disapkid/spbu_proj?label=License&color=blue)](LICENSE)
+
 Веб-приложение для подачи заявок на премирование. Интерфейс работает с Go API на одном адресе. HTTP API поддерживает регистрацию, проверку доступности логина, вход по логину и паролю, профиль пользователя и загрузку аватара, подачу и редактирование заявки, изменение статуса заявки администратором, список заявок с фильтром и загрузку подтверждающих документов при подаче.
 
 ## Запуск приложения
