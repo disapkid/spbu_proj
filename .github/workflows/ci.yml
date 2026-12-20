@@ -19,6 +19,8 @@ jobs:
     name: Go, SQLite и OpenAPI
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      coverage: ${{ steps.tests.outputs.coverage }}
     defaults:
       run:
         working-directory: backend
@@ -50,13 +52,61 @@ jobs:
       - name: Статический анализ
         run: go vet ./...
       - name: Тесты с покрытием
-        run: go test -count=1 -coverprofile="$RUNNER_TEMP/coverage.out" ./...
+        id: tests
+        shell: bash
+        run: |
+          packages=$(go list ./... | grep -vE '/internal/(generated|api/internal/apitest)$' | paste -sd, -)
+          go test -count=1 -coverpkg="$packages" -coverprofile="$RUNNER_TEMP/coverage.out" ./...
+          coverage=$(go tool cover -func="$RUNNER_TEMP/coverage.out" | awk '$1 == "total:" {print $NF}')
+          [[ "$coverage" =~ ^([0-9]{1,2}\.[0-9]|100\.0)%$ ]]
+          echo "coverage=$coverage" >> "$GITHUB_OUTPUT"
+          echo "Покрытие прикладного Go-кода — $coverage" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: go-coverage
           path: ${{ runner.temp }}/coverage.out
           retention-days: 7
+
+  coverage-badge:
+    name: Обновление бейджа покрытия Go
+    needs: backend
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: go-coverage-badge
+      queue: max
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Публикация coverage.json в ветке badges
+        env:
+          COVERAGE: ${{ needs.backend.outputs.coverage }}
+        shell: bash
+        run: |
+          latest=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "Ветка main уже обновилась, пропускаем публикацию."
+            exit 0
+          fi
+          badges=$(git ls-remote origin refs/heads/badges)
+          if [[ -n "$badges" ]]; then
+            git fetch --depth=1 origin refs/heads/badges
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan badges
+          fi
+          printf '{"schemaVersion":1,"label":"Go coverage","message":"%s","color":"blue"}\n' "$COVERAGE" > coverage.json
+          git add -- coverage.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update Go coverage to $COVERAGE"
+          git push origin HEAD:refs/heads/badges
 
   frontend:
     name: TypeScript и тесты Node.js

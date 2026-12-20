@@ -2,7 +2,7 @@
 
 ## GitHub Actions
 
-Workflow `.github/workflows/ci.yml` запускается для pull request, при push в `main`, по тегам `v*` и вручную. При обновлении PR предыдущий прогон этого PR отменяется. Каждый push в `main` проверяется отдельно. У заданий есть только право чтения репозитория. Создание и публикация релизов отключены.
+Workflow `.github/workflows/ci.yml` запускается для pull request, при push в `main`, по тегам `v*` и вручную. При обновлении PR предыдущий прогон этого PR отменяется. Каждый push в `main` проверяется отдельно. Задания проверок получают только право чтения репозитория. Создание и публикация релизов отключены.
 
 На Ubuntu параллельно выполняются две проверки.
 
@@ -14,6 +14,24 @@ Workflow `.github/workflows/ci.yml` запускается для pull request, 
 Артефакты хранятся семь дней. В `go-coverage` находится профиль покрытия, в `frontend-junit` — отчёт JUnit, в `spbu-compose` — проверенный архив исходников для сборки и файл `SHA256SUMS.txt`.
 
 Для проверки синтаксиса из корня проекта выполните `actionlint .github/workflows/ci.yml`. Чтобы повторить HTTP-проверку, запустите отдельный тестовый экземпляр через Compose и выполните `node .github/scripts/smoke.mjs` из корня репозитория. Скрипт обращается к `127.0.0.1` на порту `APP_HTTP_PORT` (по умолчанию `8080`) и создаёт тестовые данные. Если порт задан в `.env`, передайте его также в окружении Node.js.
+
+### Покрытие Go
+
+Бейдж в README показывает долю операторов прикладного Go-кода, которые выполнились при запуске тестов. CI запускает тесты всех пакетов. Флаг `-coverpkg` учитывает и вызовы из других пакетов, в том числе из интеграционных тестов. Из расчёта исключены код Ogen в `internal/generated` и тестовые помощники в `internal/api/internal/apitest`. Проверки фронтенда и Docker в этот процент не входят.
+
+Чтобы получить тот же показатель локально, выполните из корня проекта следующие команды.
+
+```sh
+cd backend
+profile=$(mktemp)
+packages=$(go list ./... | grep -vE '/internal/(generated|api/internal/apitest)$' | paste -sd, -)
+CGO_ENABLED=1 go test -count=1 -coverpkg="$packages" -coverprofile="$profile" ./...
+go tool cover -func="$profile" | tail -n 1
+```
+
+После успешной проверки Go при push в `main` отдельное задание `coverage-badge` публикует `coverage.json` в ветке `badges`. Только это задание получает право `contents: write` через встроенный `GITHUB_TOKEN`. Задания публикации выполняются по очереди. Каждое сверяет коммит с текущей вершиной `main` и пропускает публикацию, если коммит устарел или процент прежний. Shields.io читает JSON из этой ветки. Из-за кеширования обновление бейджа может появиться с задержкой.
+
+В `actionlint` 1.7.12 проверка синтаксиса выдаёт `unexpected key "queue"` для [настройки очереди GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency). Чтобы исключить только это сообщение, выполните `actionlint -ignore 'unexpected key "queue" for "concurrency" section' .github/workflows/ci.yml`.
 
 ## Генерация HTTP-кода
 
