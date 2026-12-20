@@ -1,0 +1,3 @@
+interface:
+  display_name: "Приоритеты дефектов SPbU_proj"
+  short_description: "Оценка влияния багов и порог приёмки по ZBP"
