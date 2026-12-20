@@ -1,0 +1,3 @@
+interface:
+  display_name: "Тесты SPbU_proj"
+  short_description: "Тесты Go и TypeScript, проверка регрессий и приёмка"
