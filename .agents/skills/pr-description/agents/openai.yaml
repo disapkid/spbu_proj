@@ -1,0 +1,3 @@
+interface:
+  display_name: "Описание PR для SPbU_proj"
+  short_description: "Подготовка заголовка и описания PR по изменениям"
