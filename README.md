@@ -12,6 +12,8 @@ docker-compose up --build --wait
 
 Откройте [личный кабинет](http://127.0.0.1:8080/), зарегистрируйтесь и войдите по логину и паролю. При установленном плагине Compose используйте `docker compose` вместо `docker-compose`.
 
+Для просмотра файлов откройте [консоль Silo](http://127.0.0.1:9001/). S3 API доступен на `http://127.0.0.1:9000`. В инструкции по разработке описаны [вход в Silo](memory-bank/playbook.md#доступ-к-silo) и [подключение SQLite к DBeaver](memory-bank/playbook.md#sqlite-в-dbeaver).
+
 Чтобы войти, отправьте в `POST /api/v1/auth/login` JSON с полями `login` и `password`. Для запроса профиля сохраните `userId` и `token` из ответа в переменных `SPBU_USER_ID` и `SPBU_SESSION_TOKEN`. Токен действует семь суток.
 
 ```sh
