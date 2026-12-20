@@ -12,7 +12,7 @@ services:
     ports:
       - "127.0.0.1:${APP_HTTP_PORT:-8080}:8080"
     volumes:
-      - sqlite_data:/var/lib/spbu
+      - ${SQLITE_DATA_DIR:-sqlite_data}:/var/lib/spbu
     depends_on:
       s3-init:
         condition: service_completed_successfully
