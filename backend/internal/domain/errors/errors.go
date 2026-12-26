@@ -32,6 +32,10 @@ const (
 	ErrNoChanges            InvalidData = "Укажите хотя бы одно поле заявки"
 	ErrEmptyTitle           InvalidData = "Укажите название заявки"
 	ErrEmptySummary         InvalidData = "Укажите описание заявки"
+	ErrNoAchievements       InvalidData = "Добавьте хотя бы одно достижение"
+	ErrUnknownCategory      InvalidData = "Выберите категорию достижения из справочника"
+	ErrMissingDescription   InvalidData = "Укажите описание достижения"
+	ErrMissingEvidence      InvalidData = "Добавьте ссылку или подтверждающий документ к достижению"
 	ErrMissingProfile       InvalidData = profileNotFoundMessage
 	ErrInvalidAvatar        InvalidData = "Загрузите изображение PNG или JPEG с расширением .png, .jpg или .jpeg"
 	ErrEmptyDocumentName    InvalidData = "Укажите имя документа"
