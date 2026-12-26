@@ -5,12 +5,10 @@ import (
 
 	"github.com/alexedwards/argon2id"
 	"github.com/google/uuid"
-
-	"spbu_proj/internal/domain/model"
 )
 
 type Repository interface {
-	CreateAccount(ctx context.Context, userID string, fields model.Registration, passwordHash string) error
+	CreateAccount(ctx context.Context, userID string, fields Fields, passwordHash string) error
 }
 
 type UseCase struct {
@@ -21,7 +19,7 @@ func New(repo Repository) *UseCase {
 	return &UseCase{repo: repo}
 }
 
-func (u *UseCase) Register(ctx context.Context, fields model.Registration, password string) (string, error) {
+func (u *UseCase) Register(ctx context.Context, fields Fields, password string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}

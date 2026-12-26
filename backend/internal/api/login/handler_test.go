@@ -7,17 +7,17 @@ import (
 	"time"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/login"
 )
 
 func TestLoginPassesCredentialsAndReturnsSession(t *testing.T) {
 	expiresAt := time.Date(2026, 12, 17, 0, 0, 0, 0, time.UTC)
-	handler := New(func(_ context.Context, login, password string) (model.Session, error) {
+	handler := New(func(_ context.Context, login, password string) (usecase.Result, error) {
 		if login != "alice" || password != " password " {
 			t.Fatal("login must be trimmed and the password must be passed unchanged")
 		}
-		return model.Session{UserID: "u1", Token: "token", ExpiresAt: expiresAt}, nil
+		return usecase.Result{UserID: "u1", Token: "token", ExpiresAt: expiresAt}, nil
 	})
 
 	res, err := handler.Login(t.Context(), &gen.LoginRequest{Login: " alice ", Password: " password "})
@@ -28,9 +28,9 @@ func TestLoginPassesCredentialsAndReturnsSession(t *testing.T) {
 }
 
 func TestLoginRejectsInvalidInput(t *testing.T) {
-	handler := New(func(context.Context, string, string) (model.Session, error) {
+	handler := New(func(context.Context, string, string) (usecase.Result, error) {
 		t.Fatal("invalid credentials reached the use case")
-		return model.Session{}, nil
+		return usecase.Result{}, nil
 	})
 	for _, req := range []gen.LoginRequest{
 		{Login: " ", Password: "password"},

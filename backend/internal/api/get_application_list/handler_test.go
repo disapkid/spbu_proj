@@ -5,24 +5,25 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"spbu_proj/internal/api/get_application_list"
-	"spbu_proj/internal/api/internal/apitest"
 	"strings"
 	"testing"
 
+	"spbu_proj/internal/api/get_application_list"
+	"spbu_proj/internal/api/internal/apitest"
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/application"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
 )
 
 func TestGetApplicationListPassesRoleFilterAndAccess(t *testing.T) {
-	handler := get_application_list.New(func(_ context.Context, user model.SessionUser, requestedID string, status model.Status) ([]model.Application, error) {
-		if user != (model.SessionUser{ID: "admin", Role: model.RoleAdmin}) || requestedID != "" || status != model.OnWork {
-			t.Fatalf("unexpected arguments: %+v, %q, %q", user, requestedID, status)
+	handler := get_application_list.New(func(_ context.Context, session user.SessionUser, requestedID string, status application.Status) ([]application.Application, error) {
+		if session != (user.SessionUser{ID: "admin", Role: user.RoleAdmin}) || requestedID != "" || status != application.OnWork {
+			t.Fatalf("unexpected arguments: %+v, %q, %q", session, requestedID, status)
 		}
-		return []model.Application{{ID: 42, Status: model.OnWork}}, nil
+		return []application.Application{{ID: 42, Status: application.OnWork}}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "admin", Role: model.RoleAdmin})
+	ctx := request.WithAuthenticatedUser(t.Context(), user.SessionUser{ID: "admin", Role: user.RoleAdmin})
 	res, err := handler.GetApplicationList(ctx, gen.GetApplicationListParams{
 		Filter: "on_work",
 	})
@@ -33,13 +34,13 @@ func TestGetApplicationListPassesRoleFilterAndAccess(t *testing.T) {
 }
 
 func TestGetApplicationListReturnsAnEmptyArray(t *testing.T) {
-	handler := get_application_list.New(func(_ context.Context, user model.SessionUser, requestedID string, status model.Status) ([]model.Application, error) {
-		if requestedID != "alice" || user.ID != "alice" || status != "" {
-			t.Fatalf("expected teacher role with alice and empty filter, got %+v, %q, %q", user, requestedID, status)
+	handler := get_application_list.New(func(_ context.Context, session user.SessionUser, requestedID string, status application.Status) ([]application.Application, error) {
+		if requestedID != "alice" || session.ID != "alice" || status != "" {
+			t.Fatalf("expected teacher role with alice and empty filter, got %+v, %q, %q", session, requestedID, status)
 		}
 		return nil, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice", Role: model.RoleTeacher})
+	ctx := request.WithAuthenticatedUser(t.Context(), user.SessionUser{ID: "alice", Role: user.RoleTeacher})
 	res, err := handler.GetApplicationList(ctx, gen.GetApplicationListParams{
 		UserId: gen.NewOptString("alice"),
 	})

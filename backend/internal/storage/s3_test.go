@@ -11,10 +11,6 @@ import (
 	"github.com/minio/minio-go/v7"
 )
 
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 func TestOpenClassifiesS3Errors(t *testing.T) {
 	for _, tc := range []struct {
 		code    string

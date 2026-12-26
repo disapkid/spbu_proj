@@ -3,11 +3,12 @@ package patch_application
 import (
 	"context"
 
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/application"
+	"spbu_proj/internal/domain/user"
 )
 
 type Repository interface {
-	Patch(ctx context.Context, userID string, id int64, changes model.Changes) (model.Application, error)
+	Patch(ctx context.Context, userID string, id int64, changes Changes) (application.Application, error)
 }
 
 type UseCase struct {
@@ -18,12 +19,12 @@ func New(repo Repository) *UseCase {
 	return &UseCase{repo: repo}
 }
 
-func (u *UseCase) PatchApplication(ctx context.Context, access model.UserAccess, id int64, changes model.Changes) (model.Application, error) {
+func (u *UseCase) PatchApplication(ctx context.Context, access user.Access, id int64, changes Changes) (application.Application, error) {
 	if err := ctx.Err(); err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	if err := access.Validate(); err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	return u.repo.Patch(ctx, access.AuthenticatedID, id, changes)
 }

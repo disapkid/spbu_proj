@@ -6,7 +6,7 @@ import (
 	"errors"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 	SELECT user_id, ?, ?, ?, ? FROM user_data WHERE user_id = ?`
 )
 
-func (s *SQLite) ReplaceAvatar(ctx context.Context, userID string, avatar model.Avatar) (string, error) {
+func (s *SQLite) ReplaceAvatar(ctx context.Context, userID string, avatar user.Avatar) (string, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err

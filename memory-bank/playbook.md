@@ -46,7 +46,18 @@ go vet ./...
 
 При изменении контракта редактируйте `api/schema.yaml` и повторяйте генерацию. Сервер регистрирует маршруты под префиксом `/api/v1`.
 
-Тесты каждой HTTP-ручки размещайте рядом с её реализацией: `internal/api/<операция>/handler_test.go`.
+## Проверка серверной операции
+
+Найдите `operationId` в контракте. В `internal/api/<operationId>/` проверяйте обработчик и преобразования DTO, в `internal/usecase/<operationId>/` — бизнес-логику и вызовы зависимостей. Тесты размещайте в `handler_test.go` и `usecase_test.go` соответственно. Типы тестовых подмен и их методы храните рядом в `mocks_test.go`.
+
+Для проверки подачи заявки и общих правил выполните из `backend/` следующие команды.
+
+```sh
+go test -count=1 ./internal/api/put_application ./internal/usecase/put_application
+go test -count=1 ./internal/domain/application ./internal/api/internal/response
+```
+
+Первая команда проверяет конкретную операцию. Вторая проверяет правила заявок и достижений и формирование общего ответа с историей. После изменений серверной части выполните полный прогон `go test ./...` и `go vet ./...`.
 
 ## Миграция SQLite
 

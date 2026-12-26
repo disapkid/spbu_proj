@@ -1,4 +1,4 @@
-package model
+package user
 
 const MaxAvatarSize = 40_000_000
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,7 +11,7 @@ import (
 	"time"
 
 	"spbu_proj/internal/api/internal/apitest"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/application"
 	"spbu_proj/internal/generated"
 )
 
@@ -164,7 +163,7 @@ func TestValidationAndAuthorization(t *testing.T) {
 	}{
 		{"wrong owner", "bob", "alice-token", []string{"%PDF-1.7"}, 403},
 		{"invalid document", "alice", "alice-token", []string{"%PDF-1.7", "unsupported"}, 400},
-		{"oversized document", "alice", "alice-token", []string{strings.Repeat("x", model.MaxDocumentSize+1)}, 400},
+		{"oversized document", "alice", "alice-token", []string{strings.Repeat("x", application.MaxDocumentSize+1)}, 400},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			contentType, body := apitest.ApplicationForm(t, tc.files...)
@@ -206,15 +205,6 @@ func checkObject(t *testing.T, db *sql.DB, objects apitest.Objects, filename, co
 	if object := objects[key]; object.Content != content || object.ContentType != contentType {
 		t.Fatalf("unexpected object for %s: %+v", filename, object)
 	}
-}
-
-type unreadableBody struct {
-	t *testing.T
-}
-
-func (b unreadableBody) Read([]byte) (int, error) {
-	b.t.Fatal("request body was read after context cancellation")
-	return 0, io.EOF
 }
 
 func TestInterruptedRequestStopsBeforeBodyDecoding(t *testing.T) {

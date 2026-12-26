@@ -4,7 +4,7 @@ import (
 	"context"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/usecase/register"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 	VALUES (?, ?, ?, '', '', ?, '')`
 )
 
-func (s *SQLite) CreateAccount(ctx context.Context, userID string, fields model.Registration, passwordHash string) error {
+func (s *SQLite) CreateAccount(ctx context.Context, userID string, fields register.Fields, passwordHash string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err

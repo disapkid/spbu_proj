@@ -1,11 +1,11 @@
-package dto
+package login
 
 import (
-	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/login"
 )
 
-func Session(session model.Session) *gen.LoginResponse {
+func loginResponse(session usecase.Result) *gen.LoginResponse {
 	return &gen.LoginResponse{
 		UserId:    session.UserID,
 		Token:     session.Token,

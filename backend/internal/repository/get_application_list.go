@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/application"
 )
 
 const (
@@ -14,14 +14,14 @@ const (
 	listAllApplicationsByStatusQuery  = selectApplicationsBase + " WHERE a.status = ?" + applicationListOrder
 )
 
-func (s *SQLite) List(ctx context.Context, userID string, status model.Status) ([]model.Application, error) {
+func (s *SQLite) List(ctx context.Context, userID string, status application.Status) ([]application.Application, error) {
 	if status == "" {
 		return readApplications(ctx, s.db, listUserApplicationsQuery, userID)
 	}
 	return readApplications(ctx, s.db, listUserApplicationsByStatusQuery, userID, status)
 }
 
-func (s *SQLite) ListAll(ctx context.Context, status model.Status) ([]model.Application, error) {
+func (s *SQLite) ListAll(ctx context.Context, status application.Status) ([]application.Application, error) {
 	if status == "" {
 		return readApplications(ctx, s.db, listAllApplicationsQuery)
 	}

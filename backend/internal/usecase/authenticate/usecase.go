@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
 type Repository interface {
-	SessionUser(ctx context.Context, tokenHash string, now time.Time) (model.SessionUser, error)
+	SessionUser(ctx context.Context, tokenHash string, now time.Time) (user.SessionUser, error)
 }
 
 type UseCase struct {
@@ -19,9 +19,9 @@ func New(repo Repository) *UseCase {
 	return &UseCase{repo: repo}
 }
 
-func (u *UseCase) Authenticate(ctx context.Context, token string) (model.SessionUser, error) {
+func (u *UseCase) Authenticate(ctx context.Context, token string) (user.SessionUser, error) {
 	if err := ctx.Err(); err != nil {
-		return model.SessionUser{}, err
+		return user.SessionUser{}, err
 	}
-	return u.repo.SessionUser(ctx, model.SessionTokenHash(token), time.Now())
+	return u.repo.SessionUser(ctx, user.SessionTokenHash(token), time.Now())
 }

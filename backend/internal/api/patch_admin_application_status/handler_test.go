@@ -6,19 +6,20 @@ import (
 	"testing"
 
 	"spbu_proj/internal/api/internal/request"
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
 )
 
 func TestPatchAdminApplicationStatusDelegatesAndMapsResponse(t *testing.T) {
-	handler := New(func(_ context.Context, authenticatedID string, id int64, status model.Status) (model.Application, error) {
-		if authenticatedID != "admin" || id != 42 || status != model.Rejected {
+	handler := New(func(_ context.Context, authenticatedID string, id int64, status application.Status) (application.Application, error) {
+		if authenticatedID != "admin" || id != 42 || status != application.Rejected {
 			t.Fatalf("unexpected arguments: %q, %d, %q", authenticatedID, id, status)
 		}
-		return model.Application{ID: id, Status: status, Fields: model.Fields{Title: "Title", Summary: "Summary"}}, nil
+		return application.Application{ID: id, Status: status, Title: "Title", Summary: "Summary"}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "admin"})
+	ctx := request.WithAuthenticatedUser(t.Context(), user.SessionUser{ID: "admin"})
 	res, err := handler.PatchAdminApplicationStatus(ctx,
 		&gen.ApplicationStatusPatch{Status: gen.ApplicationStatusRejected},
 		gen.PatchAdminApplicationStatusParams{ApplicationNumber: 42})
@@ -29,9 +30,9 @@ func TestPatchAdminApplicationStatusDelegatesAndMapsResponse(t *testing.T) {
 }
 
 func TestPatchAdminApplicationStatusRejectsInvalidStatus(t *testing.T) {
-	handler := New(func(context.Context, string, int64, model.Status) (model.Application, error) {
+	handler := New(func(context.Context, string, int64, application.Status) (application.Application, error) {
 		t.Fatal("invalid status reached the use case")
-		return model.Application{}, nil
+		return application.Application{}, nil
 	})
 	res, err := handler.PatchAdminApplicationStatus(t.Context(),
 		&gen.ApplicationStatusPatch{Status: "invalid"},

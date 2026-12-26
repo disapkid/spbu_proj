@@ -3,9 +3,6 @@ package download_application_document
 import (
 	"context"
 	"io"
-	"mime"
-	"path"
-	"strings"
 
 	"spbu_proj/internal/api/internal/request"
 	gen "spbu_proj/internal/generated"
@@ -27,10 +24,5 @@ func (h DownloadDocumentHandler) DownloadApplicationDocument(ctx context.Context
 	if err != nil {
 		return nil, err
 	}
-	filename := path.Base(strings.ReplaceAll(name, `\`, "/"))
-	return &gen.DownloadApplicationDocumentOKHeaders{
-		CacheControl:       "no-store",
-		ContentDisposition: mime.FormatMediaType("attachment", map[string]string{"filename": filename}),
-		Response:           gen.DownloadApplicationDocumentOK{Data: body},
-	}, nil
+	return documentResponse(body, name), nil
 }

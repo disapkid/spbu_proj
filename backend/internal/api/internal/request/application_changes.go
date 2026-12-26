@@ -4,22 +4,21 @@ import (
 	"strings"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 )
 
-func ValidateApplicationChanges(changes model.Changes) error {
-	if changes.Title == nil && changes.Summary == nil {
+func ValidateApplicationChanges(title, summary *string) error {
+	if title == nil && summary == nil {
 		return domainerrors.ErrNoChanges
 	}
-	if changes.Title != nil {
-		*changes.Title = strings.TrimSpace(*changes.Title)
-		if *changes.Title == "" {
+	if title != nil {
+		*title = strings.TrimSpace(*title)
+		if *title == "" {
 			return domainerrors.ErrEmptyTitle
 		}
 	}
-	if changes.Summary != nil {
-		*changes.Summary = strings.TrimSpace(*changes.Summary)
-		if *changes.Summary == "" {
+	if summary != nil {
+		*summary = strings.TrimSpace(*summary)
+		if *summary == "" {
 			return domainerrors.ErrEmptySummary
 		}
 	}

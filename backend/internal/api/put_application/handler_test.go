@@ -12,16 +12,19 @@ import (
 	"spbu_proj/internal/api/internal/apitest"
 	"spbu_proj/internal/api/internal/request"
 	putapplication "spbu_proj/internal/api/put_application"
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/file"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/put_application"
 )
 
 func TestPutApplicationPassesNormalizedFieldsAndVerifiedUpload(t *testing.T) {
 	const document = "%PDF-1.7\n"
-	handler := putapplication.New(func(_ context.Context, access model.UserAccess, fields model.Fields, uploads []model.Upload) (model.Application, error) {
-		if access != (model.UserAccess{AuthenticatedID: "alice", RequestedID: "alice"}) ||
-			fields != (model.Fields{Title: "Title", Summary: "Summary"}) {
+	handler := putapplication.New(func(_ context.Context, access user.Access, fields usecase.Fields, uploads []file.Upload) (application.Application, error) {
+		if access != (user.Access{AuthenticatedID: "alice", RequestedID: "alice"}) ||
+			fields != (usecase.Fields{Title: "Title", Summary: "Summary"}) {
 			t.Fatalf("unexpected arguments: %+v, %+v", access, fields)
 		}
 		if len(uploads) != 1 || uploads[0].Name != "doc.pdf" || uploads[0].ContentType != "application/pdf" {
@@ -31,9 +34,9 @@ func TestPutApplicationPassesNormalizedFieldsAndVerifiedUpload(t *testing.T) {
 		if err != nil || string(body) != document {
 			t.Fatal("reading the signature must preserve the upload contents")
 		}
-		return model.Application{ID: 42, Fields: fields}, nil
+		return application.Application{ID: 42, Title: fields.Title, Summary: fields.Summary}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice"})
+	ctx := request.WithAuthenticatedUser(t.Context(), user.SessionUser{ID: "alice"})
 	res, err := handler.PutApplication(ctx, &gen.ApplicationCreateMultipart{
 		Title: " Title ", Summary: " Summary ",
 		Documents: []ht.MultipartFile{{
@@ -48,9 +51,9 @@ func TestPutApplicationPassesNormalizedFieldsAndVerifiedUpload(t *testing.T) {
 }
 
 func TestPutApplicationRejectsInvalidInput(t *testing.T) {
-	handler := putapplication.New(func(context.Context, model.UserAccess, model.Fields, []model.Upload) (model.Application, error) {
+	handler := putapplication.New(func(context.Context, user.Access, usecase.Fields, []file.Upload) (application.Application, error) {
 		t.Fatal("invalid request reached the use case")
-		return model.Application{}, nil
+		return application.Application{}, nil
 	})
 	const invalidPDF = "plain text"
 	for _, tc := range []struct {
@@ -60,7 +63,7 @@ func TestPutApplicationRejectsInvalidInput(t *testing.T) {
 	}{
 		{"empty title", gen.ApplicationCreateMultipart{Title: " ", Summary: "Summary"}, domainerrors.ErrEmptyTitle},
 		{"oversized upload", gen.ApplicationCreateMultipart{Title: "Title", Summary: "Summary",
-			Documents: []ht.MultipartFile{{Name: "doc.pdf", Size: model.MaxDocumentSize + 1}}}, domainerrors.ErrInvalidDocumentSize},
+			Documents: []ht.MultipartFile{{Name: "doc.pdf", Size: application.MaxDocumentSize + 1}}}, domainerrors.ErrInvalidDocumentSize},
 		{"invalid signature", gen.ApplicationCreateMultipart{Title: "Title", Summary: "Summary",
 			Documents: []ht.MultipartFile{{Name: "doc.pdf", Size: int64(len(invalidPDF)), File: strings.NewReader(invalidPDF)}}},
 			domainerrors.ErrInvalidDocumentType},
@@ -81,10 +84,6 @@ func TestHandlerStopsOnCanceledContext(t *testing.T) {
 		t.Fatalf("expected canceled context, got %v", err)
 	}
 }
-
-type readerFunc func([]byte) (int, error)
-
-func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
 
 func TestPutApplicationStopsValidatingUploadsOnCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())

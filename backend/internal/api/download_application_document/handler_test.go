@@ -31,7 +31,8 @@ func TestDownloadApplicationDocument(t *testing.T) {
 		for _, token := range []string{"alice-token", "admin-token"} {
 			res := apitest.Send(t, server, "GET", path, token, "", nil, 200)
 			kind, params, err := mime.ParseMediaType(res.Header().Get("Content-Disposition"))
-			if err != nil || kind != "attachment" || params["filename"] != filename || res.Body.String() != files[i] || res.Header().Get("Content-Type") != "application/octet-stream" {
+			if err != nil || kind != "attachment" || params["filename"] != filename || res.Body.String() != files[i] ||
+				res.Header().Get("Content-Type") != "application/octet-stream" || res.Header().Get("Cache-Control") != "no-store" {
 				t.Fatalf("unexpected download: %v, %v", res.Header(), err)
 			}
 		}

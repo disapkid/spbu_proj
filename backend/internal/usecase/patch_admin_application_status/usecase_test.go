@@ -6,32 +6,20 @@ import (
 	"reflect"
 	"testing"
 
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
-type stubRepo struct {
-	profile func(context.Context, string) (model.Profile, error)
-	update  func(context.Context, string, int64, model.Status) (model.Application, error)
-}
-
-func (s stubRepo) Profile(ctx context.Context, userID string) (model.Profile, error) {
-	return s.profile(ctx, userID)
-}
-
-func (s stubRepo) UpdateStatus(ctx context.Context, reviewerID string, id int64, status model.Status) (model.Application, error) {
-	return s.update(ctx, reviewerID, id, status)
-}
-
 func TestPatchAdminApplicationStatus(t *testing.T) {
-	want := model.Application{ID: 42, Status: model.OnWork}
+	want := application.Application{ID: 42, Status: application.OnWork}
 	repoErr := errors.New("db failed")
 
 	for _, tc := range []struct {
 		name            string
 		authenticatedID string
-		status          model.Status
-		profile         model.Profile
+		status          application.Status
+		profile         user.Profile
 		profileErr      error
 		updateErr       error
 		wantErr         error
@@ -40,48 +28,48 @@ func TestPatchAdminApplicationStatus(t *testing.T) {
 		{
 			name:            "admin success",
 			authenticatedID: "admin-1",
-			status:          model.OnWork,
-			profile:         model.Profile{ID: "admin-1", Role: "admin"},
+			status:          application.OnWork,
+			profile:         user.Profile{ID: "admin-1", Role: "admin"},
 			expectUpdateHit: true,
 		},
 		{
 			name:            "empty authenticated id",
 			authenticatedID: "",
-			status:          model.OnWork,
+			status:          application.OnWork,
 			wantErr:         domainerrors.ErrAdminForbidden,
 		},
 		{
 			name:            "invalid status",
 			authenticatedID: "admin-1",
-			status:          model.Status("unknown"),
+			status:          application.Status("unknown"),
 			wantErr:         domainerrors.ErrInvalidStatus,
 		},
 		{
 			name:            "non admin role",
 			authenticatedID: "alice",
-			status:          model.OnWork,
-			profile:         model.Profile{ID: "alice", Role: "teacher"},
+			status:          application.OnWork,
+			profile:         user.Profile{ID: "alice", Role: "teacher"},
 			wantErr:         domainerrors.ErrAdminForbidden,
 		},
 		{
 			name:            "missing profile treated as forbidden",
 			authenticatedID: "missing",
-			status:          model.OnWork,
+			status:          application.OnWork,
 			profileErr:      domainerrors.ErrProfileNotFound,
 			wantErr:         domainerrors.ErrAdminForbidden,
 		},
 		{
 			name:            "profile lookup error propagates",
 			authenticatedID: "admin-1",
-			status:          model.OnWork,
+			status:          application.OnWork,
 			profileErr:      repoErr,
 			wantErr:         repoErr,
 		},
 		{
 			name:            "invalid transition propagates",
 			authenticatedID: "admin-1",
-			status:          model.Submitted,
-			profile:         model.Profile{ID: "admin-1", Role: "admin"},
+			status:          application.Submitted,
+			profile:         user.Profile{ID: "admin-1", Role: "admin"},
 			updateErr:       domainerrors.ErrInvalidStatusTransition,
 			wantErr:         domainerrors.ErrInvalidStatusTransition,
 			expectUpdateHit: true,
@@ -89,8 +77,8 @@ func TestPatchAdminApplicationStatus(t *testing.T) {
 		{
 			name:            "not found propagates",
 			authenticatedID: "admin-1",
-			status:          model.Rejected,
-			profile:         model.Profile{ID: "admin-1", Role: "admin"},
+			status:          application.Rejected,
+			profile:         user.Profile{ID: "admin-1", Role: "admin"},
 			updateErr:       domainerrors.ErrApplicationNotFound,
 			wantErr:         domainerrors.ErrApplicationNotFound,
 			expectUpdateHit: true,
@@ -100,19 +88,19 @@ func TestPatchAdminApplicationStatus(t *testing.T) {
 			ctx := t.Context()
 			updateCalled := false
 			repo := stubRepo{
-				profile: func(gotCtx context.Context, userID string) (model.Profile, error) {
+				profile: func(gotCtx context.Context, userID string) (user.Profile, error) {
 					if gotCtx != ctx || userID != tc.authenticatedID {
 						t.Fatalf("unexpected profile lookup for %q", userID)
 					}
 					return tc.profile, tc.profileErr
 				},
-				update: func(gotCtx context.Context, reviewerID string, id int64, status model.Status) (model.Application, error) {
+				update: func(gotCtx context.Context, reviewerID string, id int64, status application.Status) (application.Application, error) {
 					updateCalled = true
 					if gotCtx != ctx || reviewerID != tc.authenticatedID || id != 42 || status != tc.status {
 						t.Fatalf("unexpected update arguments: %q, %d, %q", reviewerID, id, status)
 					}
 					if tc.updateErr != nil {
-						return model.Application{}, tc.updateErr
+						return application.Application{}, tc.updateErr
 					}
 					return want, nil
 				},
@@ -134,7 +122,7 @@ func TestPatchAdminApplicationStatus(t *testing.T) {
 func TestUseCaseStopsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := New(nil).PatchAdminApplicationStatus(ctx, "admin-1", 42, model.OnWork); !errors.Is(err, context.Canceled) {
+	if _, err := New(nil).PatchAdminApplicationStatus(ctx, "admin-1", 42, application.OnWork); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled context, got %v", err)
 	}
 }

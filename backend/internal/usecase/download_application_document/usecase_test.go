@@ -5,8 +5,6 @@ import (
 	"errors"
 	"testing"
 	"time"
-
-	"spbu_proj/internal/domain/model"
 )
 
 func TestExpiredDeadlineStopsBeforeRepository(t *testing.T) {
@@ -16,15 +14,6 @@ func TestExpiredDeadlineStopsBeforeRepository(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected deadline exceeded, got %v", err)
 	}
-}
-
-type cancelingRepository struct {
-	cancel context.CancelFunc
-}
-
-func (r cancelingRepository) AccessibleDocument(_ context.Context, _ string, _, _ int64) (model.Document, error) {
-	r.cancel()
-	return model.Document{Key: "file"}, nil
 }
 
 func TestCancellationAfterLookupStopsBeforeObjectStore(t *testing.T) {

@@ -12,21 +12,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 )
-
-type testRepository struct {
-	credentials func(context.Context, string) (string, string, error)
-	save        func(context.Context, string, string, string, time.Time) error
-}
-
-func (r testRepository) LoginCredentials(ctx context.Context, login string) (string, string, error) {
-	return r.credentials(ctx, login)
-}
-
-func (r testRepository) SaveSession(ctx context.Context, userID, passwordHash, tokenHash string, expiresAt time.Time) error {
-	return r.save(ctx, userID, passwordHash, tokenHash, expiresAt)
-}
 
 func TestLoginStoresTokenDigestAndExpiry(t *testing.T) {
 	ctx := t.Context()
@@ -97,7 +83,7 @@ func TestLoginReturnsNoSessionOnFailure(t *testing.T) {
 				},
 			}
 			got, err := New(repo).Login(t.Context(), "alice", tc.password)
-			if got != (model.Session{}) || !errors.Is(err, tc.wantError) {
+			if got != (Result{}) || !errors.Is(err, tc.wantError) {
 				t.Fatalf("expected no session and error %v, got %v", tc.wantError, err)
 			}
 		})

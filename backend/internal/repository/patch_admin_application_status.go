@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 )
 
 const (
@@ -18,35 +18,35 @@ const (
 	WHERE id = ? AND status = ?`
 )
 
-func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, status model.Status) (model.Application, error) {
+func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, status application.Status) (application.Application, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	defer tx.Rollback()
 
-	var current model.Status
+	var current application.Status
 	err = tx.QueryRowContext(ctx, applicationStatusQuery, id).Scan(&current)
 	if errors.Is(err, sql.ErrNoRows) {
-		return model.Application{}, domainerrors.ErrApplicationNotFound
+		return application.Application{}, domainerrors.ErrApplicationNotFound
 	}
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	if !current.CanTransitionTo(status) {
-		return model.Application{}, domainerrors.ErrInvalidStatusTransition
+		return application.Application{}, domainerrors.ErrInvalidStatusTransition
 	}
 
 	result, err := tx.ExecContext(ctx, updateApplicationStatusQuery, status, reviewerID, id, current)
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	updated, err := result.RowsAffected()
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	if updated == 0 {
-		return model.Application{}, domainerrors.ErrInvalidStatusTransition
+		return application.Application{}, domainerrors.ErrInvalidStatusTransition
 	}
 	return readByIDAndCommit(ctx, tx, id)
 }

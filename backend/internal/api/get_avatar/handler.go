@@ -2,19 +2,18 @@ package get_avatar
 
 import (
 	"context"
-	"fmt"
 	"io"
 
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
 )
 
 type GetAvatarHandler struct {
-	getAvatar func(context.Context, model.UserAccess) (io.ReadCloser, string, error)
+	getAvatar func(context.Context, user.Access) (io.ReadCloser, string, error)
 }
 
-func New(getAvatar func(context.Context, model.UserAccess) (io.ReadCloser, string, error)) GetAvatarHandler {
+func New(getAvatar func(context.Context, user.Access) (io.ReadCloser, string, error)) GetAvatarHandler {
 	return GetAvatarHandler{getAvatar: getAvatar}
 }
 
@@ -29,13 +28,10 @@ func (h GetAvatarHandler) GetAvatar(ctx context.Context, params gen.GetAvatarPar
 	if body == nil {
 		return &gen.GetAvatarNoContent{}, nil
 	}
-	switch mime {
-	case "image/png":
-		return &gen.GetAvatarOKImagePNG{Data: body}, nil
-	case "image/jpeg":
-		return &gen.GetAvatarOKImageJpeg{Data: body}, nil
-	default:
+	response, err := avatarResponse(body, mime)
+	if err != nil {
 		body.Close()
-		return nil, fmt.Errorf("unexpected stored avatar type %q", mime)
+		return nil, err
 	}
+	return response, nil
 }

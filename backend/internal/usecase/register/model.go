@@ -1,5 +1,5 @@
-package model
+package register
 
-type Registration struct {
+type Fields struct {
 	Login, Name, Surname, NotificationEmail string
 }

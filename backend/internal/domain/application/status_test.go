@@ -1,9 +1,6 @@
-package model
+package application
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
 func TestStatusCanTransitionTo(t *testing.T) {
 	all := []Status{Submitted, OnWork, Approved, Rejected}
@@ -27,27 +24,5 @@ func TestStatusCanTransitionTo(t *testing.T) {
 	}
 	if Status("unknown").Valid() || Submitted.CanTransitionTo("unknown") || Status("unknown").CanTransitionTo(OnWork) {
 		t.Fatal("unknown status must not be valid or transitionable")
-	}
-}
-
-func TestApplicationStoryForRejected(t *testing.T) {
-	app := Application{
-		Status: Rejected,
-		Date:   time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
-	}
-	story := app.Story()
-	if len(story) != 3 || !story[0].Done || !story[1].Done || !story[2].Done || story[2].Label != "Отклонено" {
-		t.Fatalf("unexpected story for rejected application: %+v", story)
-	}
-}
-
-func TestProfileIsAdmin(t *testing.T) {
-	if !(Profile{Role: "admin"}).IsAdmin() {
-		t.Fatal("expected role 'admin' to be admin")
-	}
-	for _, role := range []string{"", "Доцент", "Admin", "admin "} {
-		if (Profile{Role: role}).IsAdmin() {
-			t.Fatalf("did not expect role %q to be admin", role)
-		}
 	}
 }

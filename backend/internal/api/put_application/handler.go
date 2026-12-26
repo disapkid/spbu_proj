@@ -7,17 +7,20 @@ import (
 	"strings"
 
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/dto"
+	"spbu_proj/internal/api/internal/response"
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/file"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/put_application"
 )
 
 type PutApplicationHandler struct {
-	putApplication func(context.Context, model.UserAccess, model.Fields, []model.Upload) (model.Application, error)
+	putApplication func(context.Context, user.Access, usecase.Fields, []file.Upload) (application.Application, error)
 }
 
-func New(putApplication func(context.Context, model.UserAccess, model.Fields, []model.Upload) (model.Application, error)) PutApplicationHandler {
+func New(putApplication func(context.Context, user.Access, usecase.Fields, []file.Upload) (application.Application, error)) PutApplicationHandler {
 	return PutApplicationHandler{putApplication: putApplication}
 }
 
@@ -25,8 +28,8 @@ func (h PutApplicationHandler) PutApplication(ctx context.Context, req *gen.Appl
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	fields, uploads := dto.ApplicationCreate(req)
-	if err := request.ValidateApplicationChanges(model.Changes{Title: &fields.Title, Summary: &fields.Summary}); err != nil {
+	fields, uploads := applicationCreate(req)
+	if err := request.ValidateApplicationChanges(&fields.Title, &fields.Summary); err != nil {
 		return nil, err
 	}
 	if err := validateUploads(ctx, uploads); err != nil {
@@ -35,24 +38,24 @@ func (h PutApplicationHandler) PutApplication(ctx context.Context, req *gen.Appl
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	application, err := h.putApplication(ctx, request.UserAccess(ctx, params.UserId), fields, uploads)
+	app, err := h.putApplication(ctx, request.UserAccess(ctx, params.UserId), fields, uploads)
 	if err != nil {
 		return nil, err
 	}
-	return dto.Application(application), nil
+	return response.Application(app), nil
 }
 
-func validateUploads(ctx context.Context, uploads []model.Upload) error {
+func validateUploads(ctx context.Context, uploads []file.Upload) error {
 	var total int64
 	for _, upload := range uploads {
 		if strings.TrimSpace(upload.Name) == "" {
 			return domainerrors.ErrEmptyDocumentName
 		}
-		if upload.Size <= 0 || upload.Size > model.MaxDocumentSize {
+		if upload.Size <= 0 || upload.Size > application.MaxDocumentSize {
 			return domainerrors.ErrInvalidDocumentSize
 		}
 		total += upload.Size
-		if total > model.MaxDocumentsSize {
+		if total > application.MaxDocumentsSize {
 			return domainerrors.ErrInvalidDocumentsSize
 		}
 	}

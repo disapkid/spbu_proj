@@ -14,15 +14,16 @@ import (
 	"spbu_proj/internal/api/get_application_list"
 	"spbu_proj/internal/api/get_avatar"
 	"spbu_proj/internal/api/get_personal_data"
+	"spbu_proj/internal/api/internal/response"
 	"spbu_proj/internal/api/login"
 	"spbu_proj/internal/api/patch_admin_application_status"
 	"spbu_proj/internal/api/patch_application"
 	"spbu_proj/internal/api/put_application"
 	"spbu_proj/internal/api/put_avatar"
 	"spbu_proj/internal/api/register"
-	"spbu_proj/internal/domain/dto"
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 	"spbu_proj/internal/generated"
 	"spbu_proj/internal/usecase/authenticate"
 	checklogin "spbu_proj/internal/usecase/check_login"
@@ -102,9 +103,9 @@ func NewServer(useCases UseCases) (http.Handler, error) {
 				w.Header().Set("Cache-Control", "no-store")
 			}
 		case http.MethodPut:
-			limit := int64(model.MaxDocumentsSize)
+			limit := int64(application.MaxDocumentsSize)
 			if r.URL.Path == avatarPath {
-				limit = model.MaxAvatarSize
+				limit = user.MaxAvatarSize
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, limit+(1<<20))
 		case http.MethodPatch:
@@ -171,7 +172,7 @@ func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(dto.Error(responseErr))
+	_ = json.NewEncoder(w).Encode(response.Error(responseErr))
 }
 
 var _ generated.Handler = handler{}

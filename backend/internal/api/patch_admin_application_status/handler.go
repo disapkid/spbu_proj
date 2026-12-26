@@ -4,17 +4,17 @@ import (
 	"context"
 
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/dto"
+	"spbu_proj/internal/api/internal/response"
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
 )
 
 type PatchAdminApplicationStatusHandler struct {
-	patchStatus func(context.Context, string, int64, model.Status) (model.Application, error)
+	patchStatus func(context.Context, string, int64, application.Status) (application.Application, error)
 }
 
-func New(patchStatus func(context.Context, string, int64, model.Status) (model.Application, error)) PatchAdminApplicationStatusHandler {
+func New(patchStatus func(context.Context, string, int64, application.Status) (application.Application, error)) PatchAdminApplicationStatusHandler {
 	return PatchAdminApplicationStatusHandler{patchStatus: patchStatus}
 }
 
@@ -26,13 +26,13 @@ func (h PatchAdminApplicationStatusHandler) PatchAdminApplicationStatus(
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	id, status := dto.ApplicationStatusPatch(req, params.ApplicationNumber)
+	id, status := applicationStatusPatch(req, params.ApplicationNumber)
 	if !status.Valid() {
 		return nil, domainerrors.ErrInvalidStatus
 	}
-	application, err := h.patchStatus(ctx, request.AuthenticatedUser(ctx).ID, id, status)
+	app, err := h.patchStatus(ctx, request.AuthenticatedUser(ctx).ID, id, status)
 	if err != nil {
 		return nil, err
 	}
-	return dto.Application(application), nil
+	return response.Application(app), nil
 }

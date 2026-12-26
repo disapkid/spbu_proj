@@ -15,11 +15,12 @@ import (
 	"time"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/file"
+	"spbu_proj/internal/domain/user"
 )
 
 type Repository interface {
-	ReplaceAvatar(ctx context.Context, userID string, avatar model.Avatar) (previousKey string, err error)
+	ReplaceAvatar(ctx context.Context, userID string, avatar user.Avatar) (previousKey string, err error)
 }
 
 type ObjectStore interface {
@@ -36,14 +37,14 @@ func New(repo Repository, objects ObjectStore) *UseCase {
 	return &UseCase{repo: repo, objects: objects}
 }
 
-func (u *UseCase) PutAvatar(ctx context.Context, access model.UserAccess, upload model.Upload) error {
+func (u *UseCase) PutAvatar(ctx context.Context, access user.Access, upload file.Upload) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := access.Validate(); err != nil {
 		return err
 	}
-	if upload.Size > model.MaxAvatarSize {
+	if upload.Size > user.MaxAvatarSize {
 		return domainerrors.ErrAvatarTooLarge
 	}
 	if upload.Size <= 0 || upload.Body == nil {
@@ -64,7 +65,7 @@ func (u *UseCase) PutAvatar(ctx context.Context, access model.UserAccess, upload
 	if err != nil || format != expectedFormat {
 		return domainerrors.ErrInvalidAvatar
 	}
-	avatar := model.Avatar{Key: "avatars/" + rand.Text(), Name: upload.Name, Size: upload.Size, ContentType: "image/" + format}
+	avatar := user.Avatar{Key: "avatars/" + rand.Text(), Name: upload.Name, Size: upload.Size, ContentType: "image/" + format}
 	content := io.MultiReader(&header, upload.Body)
 	if err := u.objects.Put(ctx, avatar.Key, content, avatar.Size, avatar.ContentType); err != nil {
 		u.deleteObject(ctx, avatar.Key)

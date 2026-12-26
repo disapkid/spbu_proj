@@ -1,4 +1,4 @@
-package model
+package application
 
 type AchievementCategory struct {
 	Code             string

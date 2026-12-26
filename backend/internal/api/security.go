@@ -7,12 +7,12 @@ import (
 
 	"spbu_proj/internal/api/internal/request"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 	"spbu_proj/internal/generated"
 )
 
 type bearerAuth struct {
-	authenticate func(context.Context, string) (model.SessionUser, error)
+	authenticate func(context.Context, string) (user.SessionUser, error)
 }
 
 func (a bearerAuth) HandleBearerAuth(ctx context.Context, operation generated.OperationName, auth generated.BearerAuth) (context.Context, error) {
@@ -22,7 +22,7 @@ func (a bearerAuth) HandleBearerAuth(ctx context.Context, operation generated.Op
 	if auth.Token == "" {
 		return ctx, domainerrors.ErrUnauthorized
 	}
-	user, err := a.authenticate(ctx, auth.Token)
+	session, err := a.authenticate(ctx, auth.Token)
 	if err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return ctx, err
@@ -33,8 +33,8 @@ func (a bearerAuth) HandleBearerAuth(ctx context.Context, operation generated.Op
 		}
 		return ctx, domainerrors.ErrUnauthorized
 	}
-	if operation == generated.PutApplicationOperation && user.Role == model.RoleAdmin {
+	if operation == generated.PutApplicationOperation && session.Role == user.RoleAdmin {
 		return ctx, domainerrors.ErrAdminCannotSubmit
 	}
-	return request.WithAuthenticatedUser(ctx, user), nil
+	return request.WithAuthenticatedUser(ctx, session), nil
 }

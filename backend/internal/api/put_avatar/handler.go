@@ -4,15 +4,16 @@ import (
 	"context"
 
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/file"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
 )
 
 type PutAvatarHandler struct {
-	putAvatar func(context.Context, model.UserAccess, model.Upload) error
+	putAvatar func(context.Context, user.Access, file.Upload) error
 }
 
-func New(putAvatar func(context.Context, model.UserAccess, model.Upload) error) PutAvatarHandler {
+func New(putAvatar func(context.Context, user.Access, file.Upload) error) PutAvatarHandler {
 	return PutAvatarHandler{putAvatar: putAvatar}
 }
 
@@ -20,9 +21,7 @@ func (h PutAvatarHandler) PutAvatar(ctx context.Context, req *gen.PutAvatarReq, 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	file := req.Avatar
-	upload := model.Upload{Name: file.Name, Size: file.Size, Body: file.File}
-	if err := h.putAvatar(ctx, request.UserAccess(ctx, params.UserId), upload); err != nil {
+	if err := h.putAvatar(ctx, request.UserAccess(ctx, params.UserId), avatarUpload(req)); err != nil {
 		return nil, err
 	}
 	return &gen.PutAvatarNoContent{}, nil

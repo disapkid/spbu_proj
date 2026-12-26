@@ -7,7 +7,7 @@ import (
 	"time"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
 const (
@@ -48,12 +48,12 @@ func (s *SQLite) SaveSession(ctx context.Context, userID, passwordHash, tokenHas
 	return nil
 }
 
-func (s *SQLite) SessionUser(ctx context.Context, tokenHash string, now time.Time) (model.SessionUser, error) {
-	var user model.SessionUser
+func (s *SQLite) SessionUser(ctx context.Context, tokenHash string, now time.Time) (user.SessionUser, error) {
+	var actor user.SessionUser
 	err := s.db.QueryRowContext(ctx, sessionUserQuery, tokenHash, now.Unix()).
-		Scan(&user.ID, &user.Role)
+		Scan(&actor.ID, &actor.Role)
 	if errors.Is(err, sql.ErrNoRows) {
-		return model.SessionUser{}, domainerrors.ErrUnauthorized
+		return user.SessionUser{}, domainerrors.ErrUnauthorized
 	}
-	return user, err
+	return actor, err
 }

@@ -1,13 +1,13 @@
-package model
+package user
 
 import domainerrors "spbu_proj/internal/domain/errors"
 
-type UserAccess struct {
+type Access struct {
 	AuthenticatedID string
 	RequestedID     string
 }
 
-func (a UserAccess) Validate() error {
+func (a Access) Validate() error {
 	if a.AuthenticatedID == "" || a.AuthenticatedID != a.RequestedID {
 		return domainerrors.ErrForbidden
 	}

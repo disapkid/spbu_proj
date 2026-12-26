@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/application"
 )
 
 const selectApplicationsBase = `
@@ -26,16 +26,16 @@ type querier interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func readApplications(ctx context.Context, db querier, query string, args ...any) ([]model.Application, error) {
+func readApplications(ctx context.Context, db querier, query string, args ...any) ([]application.Application, error) {
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	result := make([]model.Application, 0)
+	result := make([]application.Application, 0)
 	for rows.Next() {
-		var a model.Application
+		var a application.Application
 		var date string
 		var name sql.NullString
 		var documentID, size sql.NullInt64
@@ -52,36 +52,36 @@ func readApplications(ctx context.Context, db querier, query string, args ...any
 		}
 		if documentID.Valid {
 			last := &result[len(result)-1]
-			last.Documents = append(last.Documents, model.Document{ID: documentID.Int64, Name: name.String, Size: size.Int64})
+			last.Documents = append(last.Documents, application.Document{ID: documentID.Int64, Name: name.String, Size: size.Int64})
 		}
 	}
 	return result, rows.Err()
 }
 
-func readAndCommit(ctx context.Context, tx *sql.Tx, userID string, id int64) (model.Application, error) {
+func readAndCommit(ctx context.Context, tx *sql.Tx, userID string, id int64) (application.Application, error) {
 	applications, err := readApplications(ctx, tx, userApplicationByIDQuery, userID, id)
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	if len(applications) == 0 {
-		return model.Application{}, fmt.Errorf("application %d disappeared during write", id)
+		return application.Application{}, fmt.Errorf("application %d disappeared during write", id)
 	}
 	if err := tx.Commit(); err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	return applications[0], nil
 }
 
-func readByIDAndCommit(ctx context.Context, tx *sql.Tx, id int64) (model.Application, error) {
+func readByIDAndCommit(ctx context.Context, tx *sql.Tx, id int64) (application.Application, error) {
 	applications, err := readApplications(ctx, tx, applicationByIDQuery, id)
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	if len(applications) == 0 {
-		return model.Application{}, fmt.Errorf("application %d disappeared during write", id)
+		return application.Application{}, fmt.Errorf("application %d disappeared during write", id)
 	}
 	if err := tx.Commit(); err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	return applications[0], nil
 }

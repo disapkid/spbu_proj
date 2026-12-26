@@ -3,20 +3,20 @@ package request
 import (
 	"context"
 
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
 type sessionUserKey struct{}
 
-func WithAuthenticatedUser(ctx context.Context, user model.SessionUser) context.Context {
-	return context.WithValue(ctx, sessionUserKey{}, user)
+func WithAuthenticatedUser(ctx context.Context, session user.SessionUser) context.Context {
+	return context.WithValue(ctx, sessionUserKey{}, session)
 }
 
-func AuthenticatedUser(ctx context.Context) model.SessionUser {
-	user, _ := ctx.Value(sessionUserKey{}).(model.SessionUser)
-	return user
+func AuthenticatedUser(ctx context.Context) user.SessionUser {
+	session, _ := ctx.Value(sessionUserKey{}).(user.SessionUser)
+	return session
 }
 
-func UserAccess(ctx context.Context, requestedID string) model.UserAccess {
-	return model.UserAccess{AuthenticatedID: AuthenticatedUser(ctx).ID, RequestedID: requestedID}
+func UserAccess(ctx context.Context, requestedID string) user.Access {
+	return user.Access{AuthenticatedID: AuthenticatedUser(ctx).ID, RequestedID: requestedID}
 }

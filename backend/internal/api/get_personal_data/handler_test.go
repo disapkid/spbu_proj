@@ -7,19 +7,19 @@ import (
 
 	"spbu_proj/internal/api/internal/request"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
 )
 
 func TestGetPersonalDataPassesAccessAndMapsProfile(t *testing.T) {
-	handler := New(func(_ context.Context, access model.UserAccess) (model.Profile, error) {
-		if access != (model.UserAccess{AuthenticatedID: "alice", RequestedID: "alice"}) {
+	handler := New(func(_ context.Context, access user.Access) (user.Profile, error) {
+		if access != (user.Access{AuthenticatedID: "alice", RequestedID: "alice"}) {
 			t.Fatalf("unexpected access: %+v", access)
 		}
-		return model.Profile{ID: "alice", Name: "Алиса", Surname: "Иванова", NotificationEmail: "alice@example.org"}, nil
+		return user.Profile{ID: "alice", Name: "Алиса", Surname: "Иванова", NotificationEmail: "alice@example.org"}, nil
 	})
 
-	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice"})
+	ctx := request.WithAuthenticatedUser(t.Context(), user.SessionUser{ID: "alice"})
 	res, err := handler.GetPersonalData(ctx, gen.GetPersonalDataParams{UserId: "alice"})
 	result, ok := res.(*gen.FacultyProfile)
 	if err != nil || !ok || result.ID != "alice" || result.Name != "Алиса Иванова" ||
@@ -29,8 +29,8 @@ func TestGetPersonalDataPassesAccessAndMapsProfile(t *testing.T) {
 }
 
 func TestGetPersonalDataReturnsUseCaseError(t *testing.T) {
-	handler := New(func(context.Context, model.UserAccess) (model.Profile, error) {
-		return model.Profile{}, domainerrors.ErrProfileNotFound
+	handler := New(func(context.Context, user.Access) (user.Profile, error) {
+		return user.Profile{}, domainerrors.ErrProfileNotFound
 	})
 	res, err := handler.GetPersonalData(t.Context(), gen.GetPersonalDataParams{UserId: "alice"})
 	if res != nil || !errors.Is(err, domainerrors.ErrProfileNotFound) {

@@ -6,14 +6,14 @@ import (
 	"testing"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/register"
 )
 
 func TestRegisterPassesNormalizedFieldsAndUnchangedPassword(t *testing.T) {
-	want := model.Registration{Login: "Alice", Name: "Алиса", Surname: "Иванова", NotificationEmail: "alice@example.org"}
+	want := usecase.Fields{Login: "Alice", Name: "Алиса", Surname: "Иванова", NotificationEmail: "alice@example.org"}
 	const password = " Яяяя1! "
-	handler := New(func(_ context.Context, fields model.Registration, gotPassword string) (string, error) {
+	handler := New(func(_ context.Context, fields usecase.Fields, gotPassword string) (string, error) {
 		if fields != want || gotPassword != password {
 			t.Fatal("unexpected registration input")
 		}
@@ -33,6 +33,7 @@ func TestRegisterRejectsInvalidInput(t *testing.T) {
 		name    string
 		makeBad func(*gen.RegisterRequest)
 	}{
+		{"blank login", func(req *gen.RegisterRequest) { req.Login = " \t" }},
 		{"blank name", func(req *gen.RegisterRequest) { req.Name = " " }},
 		{"name with digit", func(req *gen.RegisterRequest) { req.Name = "A1" }},
 		{"surname with other script", func(req *gen.RegisterRequest) { req.Surname = "李" }},

@@ -4,16 +4,15 @@ import (
 	"context"
 
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/dto"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
 )
 
 type GetPersonalDataHandler struct {
-	getPersonalData func(context.Context, model.UserAccess) (model.Profile, error)
+	getPersonalData func(context.Context, user.Access) (user.Profile, error)
 }
 
-func New(getPersonalData func(context.Context, model.UserAccess) (model.Profile, error)) GetPersonalDataHandler {
+func New(getPersonalData func(context.Context, user.Access) (user.Profile, error)) GetPersonalDataHandler {
 	return GetPersonalDataHandler{getPersonalData: getPersonalData}
 }
 
@@ -25,5 +24,5 @@ func (h GetPersonalDataHandler) GetPersonalData(ctx context.Context, params gen.
 	if err != nil {
 		return nil, err
 	}
-	return dto.Profile(profile), nil
+	return profileResponse(profile), nil
 }

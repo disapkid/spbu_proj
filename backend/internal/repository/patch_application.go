@@ -3,8 +3,9 @@ package repository
 import (
 	"context"
 
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	patchapplication "spbu_proj/internal/usecase/patch_application"
 )
 
 const updateApplicationFieldsQuery = `
@@ -12,23 +13,23 @@ const updateApplicationFieldsQuery = `
 		description = coalesce(?, description)
 	WHERE id = ? AND user_id = ?`
 
-func (s *SQLite) Patch(ctx context.Context, userID string, id int64, changes model.Changes) (model.Application, error) {
+func (s *SQLite) Patch(ctx context.Context, userID string, id int64, changes patchapplication.Changes) (application.Application, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	defer tx.Rollback()
 
 	result, err := tx.ExecContext(ctx, updateApplicationFieldsQuery, changes.Title, changes.Summary, id, userID)
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	updated, err := result.RowsAffected()
 	if err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	if updated == 0 {
-		return model.Application{}, domainerrors.ErrApplicationNotFound
+		return application.Application{}, domainerrors.ErrApplicationNotFound
 	}
 	return readAndCommit(ctx, tx, userID, id)
 }

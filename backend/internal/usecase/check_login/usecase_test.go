@@ -8,12 +8,6 @@ import (
 	domainerrors "spbu_proj/internal/domain/errors"
 )
 
-type repositoryFunc func(context.Context, string) (bool, error)
-
-func (f repositoryFunc) LoginExists(ctx context.Context, login string) (bool, error) {
-	return f(ctx, login)
-}
-
 func TestCheckLogin(t *testing.T) {
 	dbError := errors.New("lookup failed")
 	for _, tc := range []struct {

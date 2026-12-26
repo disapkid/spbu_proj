@@ -3,13 +3,14 @@ package get_application_list
 import (
 	"context"
 
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
 type Repository interface {
-	List(ctx context.Context, userID string, status model.Status) ([]model.Application, error)
-	ListAll(ctx context.Context, status model.Status) ([]model.Application, error)
+	List(ctx context.Context, userID string, status application.Status) ([]application.Application, error)
+	ListAll(ctx context.Context, status application.Status) ([]application.Application, error)
 }
 
 type UseCase struct {
@@ -20,18 +21,18 @@ func New(repo Repository) *UseCase {
 	return &UseCase{repo: repo}
 }
 
-func (u *UseCase) GetApplicationList(ctx context.Context, user model.SessionUser, requestedID string, status model.Status) ([]model.Application, error) {
+func (u *UseCase) GetApplicationList(ctx context.Context, actor user.SessionUser, requestedID string, status application.Status) ([]application.Application, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if user.ID == "" {
+	if actor.ID == "" {
 		return nil, domainerrors.ErrUnauthorized
 	}
-	if requestedID != "" && requestedID != user.ID {
+	if requestedID != "" && requestedID != actor.ID {
 		return nil, domainerrors.ErrForbidden
 	}
-	if user.Role == model.RoleAdmin {
+	if actor.Role == user.RoleAdmin {
 		return u.repo.ListAll(ctx, status)
 	}
-	return u.repo.List(ctx, user.ID, status)
+	return u.repo.List(ctx, actor.ID, status)
 }

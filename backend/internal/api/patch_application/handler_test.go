@@ -6,20 +6,22 @@ import (
 	"testing"
 
 	"spbu_proj/internal/api/internal/request"
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/patch_application"
 )
 
 func TestPatchApplicationPassesOnlySuppliedFields(t *testing.T) {
-	handler := New(func(_ context.Context, access model.UserAccess, id int64, changes model.Changes) (model.Application, error) {
-		if access != (model.UserAccess{AuthenticatedID: "alice", RequestedID: "alice"}) ||
+	handler := New(func(_ context.Context, access user.Access, id int64, changes usecase.Changes) (application.Application, error) {
+		if access != (user.Access{AuthenticatedID: "alice", RequestedID: "alice"}) ||
 			id != 42 || changes.Title == nil || *changes.Title != "Title" || changes.Summary != nil {
 			t.Fatalf("unexpected arguments: %+v, %d, %+v", access, id, changes)
 		}
-		return model.Application{ID: id, Fields: model.Fields{Title: *changes.Title}}, nil
+		return application.Application{ID: id, Title: *changes.Title}, nil
 	})
-	ctx := request.WithAuthenticatedUser(t.Context(), model.SessionUser{ID: "alice"})
+	ctx := request.WithAuthenticatedUser(t.Context(), user.SessionUser{ID: "alice"})
 	res, err := handler.PatchApplication(ctx,
 		&gen.ApplicationPatch{Title: gen.NewOptApplicationTitle(" Title ")},
 		gen.PatchApplicationParams{UserId: "alice", ApplicationNumber: 42})
@@ -30,9 +32,9 @@ func TestPatchApplicationPassesOnlySuppliedFields(t *testing.T) {
 }
 
 func TestPatchApplicationRejectsInvalidFields(t *testing.T) {
-	handler := New(func(context.Context, model.UserAccess, int64, model.Changes) (model.Application, error) {
+	handler := New(func(context.Context, user.Access, int64, usecase.Changes) (application.Application, error) {
 		t.Fatal("invalid fields reached the use case")
-		return model.Application{}, nil
+		return application.Application{}, nil
 	})
 	for _, tc := range []struct {
 		body gen.ApplicationPatch

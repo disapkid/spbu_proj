@@ -6,17 +6,11 @@ import (
 	"testing"
 
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
-type repositoryFunc func(context.Context, string) (model.Profile, error)
-
-func (f repositoryFunc) Profile(ctx context.Context, userID string) (model.Profile, error) {
-	return f(ctx, userID)
-}
-
 func TestGetPersonalData(t *testing.T) {
-	want := model.Profile{ID: "alice", Name: "Алиса"}
+	want := user.Profile{ID: "alice", Name: "Алиса"}
 	repoErr := domainerrors.ErrProfileNotFound
 	for _, tc := range []struct {
 		name, authenticatedID      string
@@ -28,16 +22,16 @@ func TestGetPersonalData(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
-			repo := repositoryFunc(func(gotCtx context.Context, userID string) (model.Profile, error) {
+			repo := repositoryFunc(func(gotCtx context.Context, userID string) (user.Profile, error) {
 				if tc.authenticatedID != "alice" || userID != "alice" || gotCtx != ctx {
 					t.Fatalf("unexpected repository call for user %q", userID)
 				}
 				if tc.repositoryError != nil {
-					return model.Profile{}, tc.repositoryError
+					return user.Profile{}, tc.repositoryError
 				}
 				return want, nil
 			})
-			got, err := New(repo).GetPersonalData(ctx, model.UserAccess{
+			got, err := New(repo).GetPersonalData(ctx, user.Access{
 				AuthenticatedID: tc.authenticatedID,
 				RequestedID:     "alice",
 			})
@@ -54,7 +48,7 @@ func TestGetPersonalData(t *testing.T) {
 func TestUseCaseStopsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	access := model.UserAccess{AuthenticatedID: "alice", RequestedID: "alice"}
+	access := user.Access{AuthenticatedID: "alice", RequestedID: "alice"}
 	if _, err := New(nil).GetPersonalData(ctx, access); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled context, got %v", err)
 	}

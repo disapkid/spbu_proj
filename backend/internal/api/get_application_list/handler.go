@@ -4,16 +4,16 @@ import (
 	"context"
 
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/dto"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/application"
+	"spbu_proj/internal/domain/user"
 	gen "spbu_proj/internal/generated"
 )
 
 type GetApplicationListHandler struct {
-	getApplicationList func(context.Context, model.SessionUser, string, model.Status) ([]model.Application, error)
+	getApplicationList func(context.Context, user.SessionUser, string, application.Status) ([]application.Application, error)
 }
 
-func New(getApplicationList func(context.Context, model.SessionUser, string, model.Status) ([]model.Application, error)) GetApplicationListHandler {
+func New(getApplicationList func(context.Context, user.SessionUser, string, application.Status) ([]application.Application, error)) GetApplicationListHandler {
 	return GetApplicationListHandler{getApplicationList: getApplicationList}
 }
 
@@ -22,9 +22,9 @@ func (h GetApplicationListHandler) GetApplicationList(ctx context.Context, param
 		return nil, err
 	}
 	userID, _ := params.UserId.Get()
-	applications, err := h.getApplicationList(ctx, request.AuthenticatedUser(ctx), userID, dto.ApplicationFilter(params.Filter))
+	applications, err := h.getApplicationList(ctx, request.AuthenticatedUser(ctx), userID, applicationFilter(params.Filter))
 	if err != nil {
 		return nil, err
 	}
-	return dto.ApplicationList(applications), nil
+	return applicationList(applications), nil
 }

@@ -4,11 +4,11 @@ import (
 	"context"
 	"io"
 
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
 type Repository interface {
-	Avatar(context.Context, string) (*model.Avatar, error)
+	Avatar(context.Context, string) (*user.Avatar, error)
 }
 
 type ObjectStore interface {
@@ -24,7 +24,7 @@ func New(repo Repository, objects ObjectStore) *UseCase {
 	return &UseCase{repo: repo, objects: objects}
 }
 
-func (u *UseCase) GetAvatar(ctx context.Context, access model.UserAccess) (io.ReadCloser, string, error) {
+func (u *UseCase) GetAvatar(ctx context.Context, access user.Access) (io.ReadCloser, string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, "", err
 	}

@@ -7,17 +7,16 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"spbu_proj/internal/api/internal/request"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/register"
 )
 
 type RegisterHandler struct {
-	register func(context.Context, model.Registration, string) (string, error)
+	register func(context.Context, usecase.Fields, string) (string, error)
 }
 
-func New(register func(context.Context, model.Registration, string) (string, error)) RegisterHandler {
+func New(register func(context.Context, usecase.Fields, string) (string, error)) RegisterHandler {
 	return RegisterHandler{register: register}
 }
 
@@ -25,13 +24,9 @@ func (h RegisterHandler) Register(ctx context.Context, req *gen.RegisterRequest)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	login, err := request.NormalizeLogin(string(req.Login))
+	fields, err := registrationFields(req)
 	if err != nil {
 		return nil, err
-	}
-	fields := model.Registration{
-		Login: login, Name: strings.TrimSpace(req.Name), Surname: strings.TrimSpace(req.Surname),
-		NotificationEmail: strings.TrimSpace(string(req.Email)),
 	}
 	email, err := mail.ParseAddress(fields.NotificationEmail)
 	_, domain, _ := strings.Cut(fields.NotificationEmail, "@")

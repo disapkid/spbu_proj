@@ -5,8 +5,9 @@ import (
 	"database/sql"
 	"errors"
 
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/user"
 )
 
 const accessibleDocumentQuery = `
@@ -16,10 +17,10 @@ const accessibleDocumentQuery = `
 	WHERE a.id = ? AND d.id = ?
 	  AND (a.user_id = ? OR EXISTS (SELECT 1 FROM user_data WHERE user_id = ? AND role = ?))`
 
-func (s *SQLite) AccessibleDocument(ctx context.Context, userID string, applicationID, documentID int64) (model.Document, error) {
-	var doc model.Document
+func (s *SQLite) AccessibleDocument(ctx context.Context, userID string, applicationID, documentID int64) (application.Document, error) {
+	var doc application.Document
 	err := s.db.QueryRowContext(ctx, accessibleDocumentQuery,
-		applicationID, documentID, userID, userID, model.RoleAdmin).Scan(&doc.Key, &doc.Name)
+		applicationID, documentID, userID, userID, user.RoleAdmin).Scan(&doc.Key, &doc.Name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return doc, domainerrors.ErrDocumentNotFound
 	}

@@ -6,12 +6,12 @@ import (
 	"io"
 	"io/fs"
 
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 )
 
 type Repository interface {
-	AccessibleDocument(ctx context.Context, userID string, applicationID, documentID int64) (model.Document, error)
+	AccessibleDocument(ctx context.Context, userID string, applicationID, documentID int64) (application.Document, error)
 }
 
 type ObjectStore interface {

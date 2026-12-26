@@ -1,4 +1,4 @@
-package dto
+package response
 
 import gen "spbu_proj/internal/generated"
 

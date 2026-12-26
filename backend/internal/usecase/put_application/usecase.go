@@ -8,13 +8,15 @@ import (
 	"io"
 	"time"
 
+	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
+	"spbu_proj/internal/domain/file"
+	"spbu_proj/internal/domain/user"
 )
 
 type Repository interface {
-	Profile(ctx context.Context, userID string) (model.Profile, error)
-	Create(ctx context.Context, userID string, fields model.Fields, documents []model.Document) (model.Application, error)
+	Profile(ctx context.Context, userID string) (user.Profile, error)
+	Create(ctx context.Context, userID string, fields Fields, documents []application.Document) (application.Application, error)
 }
 
 type ObjectStore interface {
@@ -31,26 +33,26 @@ func New(repo Repository, objects ObjectStore) *UseCase {
 	return &UseCase{repo: repo, objects: objects}
 }
 
-func (u *UseCase) PutApplication(ctx context.Context, access model.UserAccess, fields model.Fields, uploads []model.Upload) (_ model.Application, err error) {
+func (u *UseCase) PutApplication(ctx context.Context, access user.Access, fields Fields, uploads []file.Upload) (_ application.Application, err error) {
 	if err := ctx.Err(); err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	if err := access.Validate(); err != nil {
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 	profile, err := u.repo.Profile(ctx, access.AuthenticatedID)
 	if err != nil {
 		if errors.Is(err, domainerrors.ErrProfileNotFound) {
-			return model.Application{}, domainerrors.ErrMissingProfile
+			return application.Application{}, domainerrors.ErrMissingProfile
 		}
-		return model.Application{}, err
+		return application.Application{}, err
 	}
 
 	if profile.IsAdmin() {
-		return model.Application{}, domainerrors.ErrAdminCannotSubmit
+		return application.Application{}, domainerrors.ErrAdminCannotSubmit
 	}
 
-	documents := make([]model.Document, 0, len(uploads))
+	documents := make([]application.Document, 0, len(uploads))
 	defer func() {
 		if err == nil || len(documents) == 0 {
 			return
@@ -66,16 +68,16 @@ func (u *UseCase) PutApplication(ctx context.Context, access model.UserAccess, f
 
 	for _, upload := range uploads {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return model.Application{}, ctxErr
+			return application.Application{}, ctxErr
 		}
-		doc := model.Document{Key: "applications/" + rand.Text(), Name: upload.Name, Size: upload.Size, ContentType: upload.ContentType}
+		doc := application.Document{Key: "applications/" + rand.Text(), Name: upload.Name, Size: upload.Size, ContentType: upload.ContentType}
 		documents = append(documents, doc)
 		if err := u.objects.Put(ctx, doc.Key, upload.Body, doc.Size, doc.ContentType); err != nil {
-			return model.Application{}, fmt.Errorf("upload document: %w", err)
+			return application.Application{}, fmt.Errorf("upload document: %w", err)
 		}
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return model.Application{}, ctxErr
+		return application.Application{}, ctxErr
 	}
 	return u.repo.Create(ctx, access.AuthenticatedID, fields, documents)
 }

@@ -4,17 +4,16 @@ import (
 	"context"
 
 	"spbu_proj/internal/api/internal/request"
-	"spbu_proj/internal/domain/dto"
 	domainerrors "spbu_proj/internal/domain/errors"
-	"spbu_proj/internal/domain/model"
 	gen "spbu_proj/internal/generated"
+	usecase "spbu_proj/internal/usecase/login"
 )
 
 type LoginHandler struct {
-	login func(context.Context, string, string) (model.Session, error)
+	login func(context.Context, string, string) (usecase.Result, error)
 }
 
-func New(login func(context.Context, string, string) (model.Session, error)) LoginHandler {
+func New(login func(context.Context, string, string) (usecase.Result, error)) LoginHandler {
 	return LoginHandler{login: login}
 }
 
@@ -30,5 +29,5 @@ func (h LoginHandler) Login(ctx context.Context, req *gen.LoginRequest) (gen.Log
 	if err != nil {
 		return nil, err
 	}
-	return dto.Session(session), nil
+	return loginResponse(session), nil
 }
