@@ -62,6 +62,9 @@ func (u *UseCase) PutAvatar(ctx context.Context, access user.Access, upload file
 	}
 	var header bytes.Buffer
 	_, format, err := image.DecodeConfig(io.TeeReader(upload.Body, &header))
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
 	if err != nil || format != expectedFormat {
 		return domainerrors.ErrInvalidAvatar
 	}
@@ -70,6 +73,10 @@ func (u *UseCase) PutAvatar(ctx context.Context, access user.Access, upload file
 	if err := u.objects.Put(ctx, avatar.Key, content, avatar.Size, avatar.ContentType); err != nil {
 		u.deleteObject(ctx, avatar.Key)
 		return fmt.Errorf("upload avatar: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		u.deleteObject(ctx, avatar.Key)
+		return err
 	}
 	previousKey, err := u.repo.ReplaceAvatar(ctx, access.AuthenticatedID, avatar)
 	if err != nil {
