@@ -1,0 +1,3 @@
+interface:
+  display_name: "Хранение данных в SPbU_proj"
+  short_description: "Репозитории SQLite, миграции Goose и работа с S3"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Клиентская часть SPbU_proj"
+  short_description: "TypeScript, DOM, формы и взаимодействие с API"

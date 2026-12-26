@@ -1,0 +1,3 @@
+interface:
+  display_name: "Запуск и конфигурация SPbU_proj"
+  short_description: "Docker Compose, переменные окружения и сохранность данных"

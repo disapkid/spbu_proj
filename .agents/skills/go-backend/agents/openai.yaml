@@ -1,0 +1,3 @@
+interface:
+  display_name: "Серверная часть SPbU_proj"
+  short_description: "Разработка на Go, HTTP-контракт, Ogen и права доступа"
