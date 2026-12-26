@@ -1,5 +1,7 @@
 import { createApplicationUseCases } from "./application/applications.js";
+import { createDraftEditor } from "./application/drafts.js";
 import { authApi, createPortalApi, onSessionChange, readSession, saveSession, type Session } from "./infrastructure/api.js";
+import { createLocalDraftRepository } from "./infrastructure/local-draft.js";
 import { mountAccount } from "./presentation/account-handler.js";
 import { mountApplicationForm } from "./presentation/application-form-handler.js";
 import { mountApplications } from "./presentation/applications-handler.js";
@@ -32,17 +34,14 @@ async function openAccount(session: Session): Promise<void> {
   });
   const profile = await api.profile();
   if (readSession()?.token !== session.token) return;
-  const { list, submit } = createApplicationUseCases(api);
+  const { list } = createApplicationUseCases(api);
   const isAdmin = profile.role === "admin";
   getElement("application-shell", HTMLDivElement).innerHTML = workspaceLayout(isAdmin);
   const shell = mountShell();
-  const applications = mountApplications(list, isAdmin, api, shell.showToast);
+  mountApplications(list, isAdmin, api, shell.showToast);
   if (!isAdmin) {
-    mountApplicationForm(submit, application => {
-      shell.showView("applications");
-      applications.showSubmitted(application);
-      shell.showToast("Заявка подана");
-    });
+    const editor = createDraftEditor(createLocalDraftRepository(session.userId));
+    mountApplicationForm(editor, shell.showToast);
   }
   mountAccount(profile, () => signOut(), api.readAvatar, api.uploadAvatar);
   history.replaceState(null, "", "#applications");

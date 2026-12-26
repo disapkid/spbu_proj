@@ -1,5 +1,5 @@
 import { LoginTakenError, type Registration } from "../domain/registration.js";
-import type { ApplicationDraft } from "../application/applications.js";
+import type { ApplicationCreate } from "../application/applications.js";
 import type { Application, ApplicationStatus } from "../domain/application.js";
 import type { FacultyProfile } from "../domain/faculty-profile.js";
 
@@ -93,7 +93,7 @@ export function createPortalApi(session: Session, onUnauthorized: () => void) {
     list(filter: ApplicationStatus | "") {
       return authorized<Application[]>("/applications?" + new URLSearchParams({ filter }));
     },
-    create(draft: ApplicationDraft) {
+    create(draft: ApplicationCreate) {
       const body = new FormData();
       body.set("title", draft.title);
       body.set("summary", draft.summary);

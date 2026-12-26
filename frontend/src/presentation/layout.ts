@@ -130,31 +130,58 @@ ${isAdmin ? "" : `
       <section class="view" id="view-form" aria-labelledby="heading-form">
         <div class="view-header">
           <div>
-            <div class="eyebrow">Форма подачи</div>
+            <div class="eyebrow">Заявки на премирование</div>
             <h1 class="view-heading" id="heading-form" tabindex="-1">Новая заявка</h1>
           </div>
         </div>
 
-        <form class="form-card" id="application-form" novalidate>
+        <form class="form-card" id="application-form">
           <div class="form-bar">
-            <span class="form-bar-title">Заявка на премирование</span>
-            <button class="pill pill-primary pill-sm" id="submit-application" type="submit">Подать заявку</button>
+            <h2 class="form-bar-title">Достижения <span id="achievement-count"></span></h2>
+            <span class="tag tag-draft">Черновик</span>
           </div>
           <div class="form-body">
-            <div class="field">
-              <label for="app-title">Название заявки</label>
-              <input id="app-title" name="title" type="text" placeholder="Например, грант на оснащение мастерской" required>
-            </div>
-
-            <div class="field">
-              <label for="app-summary">Краткое описание</label>
-              <textarea id="app-summary" name="summary" placeholder="Опишите проект, сроки и необходимые ресурсы." required></textarea>
-            </div>
-
-            ${attachmentField("documents", "Подтверждающие документы", ".pdf,.png,.jpg,.jpeg", true)}
+            <p class="draft-note">Черновик хранится только в этом браузере. Отправка пока недоступна.</p>
+            <div id="achievements"></div>
+            <button type="button" id="add-achievement" class="pill pill-secondary" aria-haspopup="dialog">
+              <span aria-hidden="true">+</span> Добавить достижение
+            </button>
             <p class="form-error" id="application-error" role="alert" hidden></p>
           </div>
+          <div class="draft-actions">
+            <button type="submit" id="save-draft" class="pill pill-primary">Сохранить черновик</button>
+            <span id="draft-status" role="status"></span>
+            <button type="button" id="discard-draft" class="draft-link" hidden>Удалить черновик</button>
+          </div>
         </form>
+
+        <dialog id="category-dialog" aria-labelledby="category-heading">
+          <div class="form-bar">
+            <h2 class="form-bar-title" id="category-heading">Выберите категорию достижения</h2>
+            <button class="close-btn" type="button" data-dismiss aria-label="Закрыть выбор категории">×</button>
+          </div>
+          <div class="field category-search">
+            <label for="category-query">Поиск категории</label>
+            <input type="search" id="category-query" placeholder="Код или ключевые слова" autocomplete="off"
+              aria-controls="category-results" autofocus>
+            <span id="category-feedback" role="status"></span>
+          </div>
+          <div id="category-results"></div>
+        </dialog>
+
+        <dialog id="remove-achievement-dialog" aria-labelledby="remove-heading" aria-describedby="remove-message">
+          <div class="form-bar">
+            <h2 class="form-bar-title" id="remove-heading">Удалить достижение?</h2>
+            <button class="close-btn" type="button" data-dismiss aria-label="Закрыть окно подтверждения">×</button>
+          </div>
+          <div class="form-body">
+            <p id="remove-message"></p>
+            <div class="remove-actions">
+              <button type="button" class="pill pill-secondary" data-dismiss autofocus>Отмена</button>
+              <button type="button" class="pill pill-danger" id="confirm-remove">Удалить</button>
+            </div>
+          </div>
+        </dialog>
       </section>`}
 
       <!-- VIEW 3: PRIVATE ACCOUNT -->

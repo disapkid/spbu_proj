@@ -1,5 +1,15 @@
 export type ApplicationStatus = "approved" | "submitted" | "on_work" | "rejected";
 
+export interface DraftAchievement {
+  categoryCode: string;
+  description: string;
+}
+
+export interface ApplicationDraft {
+  status: "draft";
+  achievements: readonly DraftAchievement[];
+}
+
 interface StoryStep {
   date: string | null;
   label: string;

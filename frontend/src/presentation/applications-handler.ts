@@ -78,10 +78,6 @@ export function mountApplications(
     }
   }
 
-  function showSubmitted(application: Application): void {
-    setFilter("all", application.id);
-  }
-
   function textDiv(className: string, text: string): HTMLDivElement {
     const element = document.createElement("div");
     element.className = className;
@@ -191,12 +187,14 @@ export function mountApplications(
       );
       return element;
     }));
+    storyPanel.inert = false;
     storyPanel.classList.add("open");
     updateSelection();
   }
 
   function closeStory(): void {
     selectedId = null;
+    storyPanel.inert = true;
     storyActions.select(null, false);
     storyPanel.classList.remove("open");
     updateSelection();
@@ -208,7 +206,7 @@ export function mountApplications(
     selectedButton?.focus();
   });
 
-  function setFilter(filter: Filter, openId?: number): void {
+  function setFilter(filter: Filter): void {
     activeFilter = filter;
     filterButtons.forEach((button) => {
       const active = button.dataset.filter === filter;
@@ -216,7 +214,7 @@ export function mountApplications(
       button.setAttribute("aria-pressed", String(active));
     });
 
-    void load(openId);
+    void load();
   }
 
   filterButtons.forEach((button) => {
@@ -227,5 +225,4 @@ export function mountApplications(
   });
 
   void load();
-  return { showSubmitted };
 }

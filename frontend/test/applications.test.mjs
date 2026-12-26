@@ -7,13 +7,21 @@ import { workspaceLayout } from "../.build/presentation/layout.js";
 test("only teachers get the new application form and its navigation", () => {
   const admin = workspaceLayout(true);
   const teacher = workspaceLayout(false);
-  for (const control of ['data-nav="form"', 'id="topbar-cta"', 'id="application-form"']) {
+  for (const control of ['data-nav="form"', 'id="topbar-cta"', 'id="application-form"',
+    'id="add-achievement"', 'id="category-dialog"', 'id="category-query"', 'id="save-draft"',
+    'id="remove-achievement-dialog"', 'id="confirm-remove"']) {
     assert.equal(admin.includes(control), false);
     assert.equal(teacher.includes(control), true);
   }
   assert.doesNotMatch(admin, /Мои заявки/);
   assert.match(admin, /data-filter="on_work"/);
   assert.match(admin, /id="review-application"/);
+  assert.doesNotMatch(teacher, /id="(submit-application|app-title|app-summary|documents)"/);
+  assert.match(teacher, /<dialog id="category-dialog" aria-labelledby="category-heading">/);
+  assert.match(teacher, /<label for="category-query">/);
+  assert.match(teacher, /<dialog id="remove-achievement-dialog" aria-labelledby="remove-heading" aria-describedby="remove-message">/);
+  assert.match(teacher, /<button [^>]*data-dismiss autofocus>Отмена<\/button>/);
+  assert.match(teacher, /Сохранить черновик/);
 });
 
 test("application dates show the day, Russian month name and year", () => {

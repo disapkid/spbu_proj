@@ -22,12 +22,14 @@ export function mountStoryActions(actions: StoryActions, onSaved: (app: Applicat
   function select(app: Application | null, admin: boolean) {
     current = app;
     revision++;
+    // Keep the panel intact while it fades out. The next selection replaces its content.
+    if (!app) return;
     feedback.textContent = "";
-    start.hidden = !app || admin;
+    start.hidden = admin;
     edit.hidden = true;
     const options: ApplicationStatus[] = [];
-    if (admin && app?.status === "submitted") options.push("on_work");
-    if (admin && (app?.status === "submitted" || app?.status === "on_work")) options.push("approved", "rejected");
+    if (admin && app.status === "submitted") options.push("on_work");
+    if (admin && (app.status === "submitted" || app.status === "on_work")) options.push("approved", "rejected");
     status.replaceChildren(...options.map(value => new Option(statusLabels[value], value)));
     review.hidden = options.length === 0;
   }

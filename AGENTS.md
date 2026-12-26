@@ -25,6 +25,7 @@
 | Проектирование и изменение компонентов, их границ и зависимостей | [clean-architecture](.agents/skills/clean-architecture/SKILL.md) |
 | Go, HTTP API, OpenAPI, авторизация | [go-backend](.agents/skills/go-backend/SKILL.md) |
 | Клиент, включая изменения без видимого эффекта | [typescript-frontend](.agents/skills/typescript-frontend/SKILL.md) |
+| Проектирование, изменение и ревью оформления экранов, компонентов и их состояний | [frontend-design](.agents/skills/frontend-design/SKILL.md) |
 | SQLite, миграции, S3, загрузка и скачивание файлов | [data-storage](.agents/skills/data-storage/SKILL.md) |
 | Запуск, Docker, конфигурация и окружение | [docker-config](.agents/skills/docker-config/SKILL.md) |
 | Любые изменения сервера, клиента или Compose, работа с тестами и покрытием | [testing](.agents/skills/testing/SKILL.md) |
