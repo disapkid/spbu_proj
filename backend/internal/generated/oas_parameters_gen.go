@@ -86,20 +86,89 @@ func decodeCheckLoginParams(args [0]string, argsEscaped bool, r *http.Request) (
 	return params, nil
 }
 
-// DownloadApplicationDocumentParams is parameters of download_application_document operation.
-type DownloadApplicationDocumentParams struct {
-	ApplicationNumber ApplicationNumber
-	DocumentId        DocumentId
+// DeleteApplicationDraftParams is parameters of delete_application_draft operation.
+type DeleteApplicationDraftParams struct {
+	Revision string
 }
 
-func unpackDownloadApplicationDocumentParams(packed middleware.Parameters) (params DownloadApplicationDocumentParams) {
+func unpackDeleteApplicationDraftParams(packed middleware.Parameters) (params DeleteApplicationDraftParams) {
 	{
 		key := middleware.ParameterKey{
-			Name: "applicationNumber",
-			In:   "path",
+			Name: "revision",
+			In:   "query",
 		}
-		params.ApplicationNumber = packed[key].(ApplicationNumber)
+		params.Revision = packed[key].(string)
 	}
+	return params
+}
+
+func decodeDeleteApplicationDraftParams(args [0]string, argsEscaped bool, r *http.Request) (params DeleteApplicationDraftParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: revision.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "revision",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Revision = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Revision)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "revision",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DownloadAchievementDocumentParams is parameters of download_achievement_document operation.
+type DownloadAchievementDocumentParams struct {
+	DocumentId DocumentId
+}
+
+func unpackDownloadAchievementDocumentParams(packed middleware.Parameters) (params DownloadAchievementDocumentParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "documentId",
@@ -110,72 +179,12 @@ func unpackDownloadApplicationDocumentParams(packed middleware.Parameters) (para
 	return params
 }
 
-func decodeDownloadApplicationDocumentParams(args [2]string, argsEscaped bool, r *http.Request) (params DownloadApplicationDocumentParams, _ error) {
-	// Decode path: applicationNumber.
+func decodeDownloadAchievementDocumentParams(args [1]string, argsEscaped bool, r *http.Request) (params DownloadAchievementDocumentParams, _ error) {
+	// Decode path: documentId.
 	if err := func() error {
 		param := args[0]
 		if argsEscaped {
 			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "applicationNumber",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				var paramsDotApplicationNumberVal int64
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToInt64(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotApplicationNumberVal = c
-					return nil
-				}(); err != nil {
-					return err
-				}
-				params.ApplicationNumber = ApplicationNumber(paramsDotApplicationNumberVal)
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := params.ApplicationNumber.Validate(); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "applicationNumber",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode path: documentId.
-	if err := func() error {
-		param := args[1]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[1])
 			if err != nil {
 				return errors.Wrap(err, "unescape path")
 			}
@@ -228,6 +237,72 @@ func decodeDownloadApplicationDocumentParams(args [2]string, argsEscaped bool, r
 		return params, &ogenerrors.DecodeParamError{
 			Name: "documentId",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetAchievementCategoriesParams is parameters of get_achievement_categories operation.
+type GetAchievementCategoriesParams struct {
+	// Все слова должны встречаться в коде, названии или
+	// подсказке. Без запроса возвращается весь справочник.
+	Q OptString `json:",omitempty,omitzero"`
+}
+
+func unpackGetAchievementCategoriesParams(packed middleware.Parameters) (params GetAchievementCategoriesParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "q",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Q = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeGetAchievementCategoriesParams(args [0]string, argsEscaped bool, r *http.Request) (params GetAchievementCategoriesParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: q.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "q",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotQVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotQVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Q.SetTo(paramsDotQVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "q",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -624,17 +699,12 @@ func decodePatchAdminApplicationStatusParams(args [1]string, argsEscaped bool, r
 	return params, nil
 }
 
-// PatchApplicationParams is parameters of patch_application operation.
-type PatchApplicationParams struct {
-	// Номер заявки из поля id.
+// PutApplicationParams is parameters of put_application operation.
+type PutApplicationParams struct {
 	ApplicationNumber ApplicationNumber
-	// UUID пользователя из FacultyProfile.id. Сервер сверяет его с
-	// идентификатором пользователя, которому выдан
-	// Bearer-токен.
-	UserId string
 }
 
-func unpackPatchApplicationParams(packed middleware.Parameters) (params PatchApplicationParams) {
+func unpackPutApplicationParams(packed middleware.Parameters) (params PutApplicationParams) {
 	{
 		key := middleware.ParameterKey{
 			Name: "applicationNumber",
@@ -642,18 +712,10 @@ func unpackPatchApplicationParams(packed middleware.Parameters) (params PatchApp
 		}
 		params.ApplicationNumber = packed[key].(ApplicationNumber)
 	}
-	{
-		key := middleware.ParameterKey{
-			Name: "userId",
-			In:   "query",
-		}
-		params.UserId = packed[key].(string)
-	}
 	return params
 }
 
-func decodePatchApplicationParams(args [1]string, argsEscaped bool, r *http.Request) (params PatchApplicationParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
+func decodePutApplicationParams(args [1]string, argsEscaped bool, r *http.Request) (params PutApplicationParams, _ error) {
 	// Decode path: applicationNumber.
 	if err := func() error {
 		param := args[0]
@@ -711,142 +773,6 @@ func decodePatchApplicationParams(args [1]string, argsEscaped bool, r *http.Requ
 		return params, &ogenerrors.DecodeParamError{
 			Name: "applicationNumber",
 			In:   "path",
-			Err:  err,
-		}
-	}
-	// Decode query: userId.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "userId",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.UserId = c
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     1,
-					MinLengthSet:  true,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["\\S"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.UserId)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "userId",
-			In:   "query",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// PutApplicationParams is parameters of put_application operation.
-type PutApplicationParams struct {
-	// UUID пользователя из FacultyProfile.id. Сервер сверяет его с
-	// идентификатором пользователя, которому выдан
-	// Bearer-токен.
-	UserId string
-}
-
-func unpackPutApplicationParams(packed middleware.Parameters) (params PutApplicationParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "userId",
-			In:   "query",
-		}
-		params.UserId = packed[key].(string)
-	}
-	return params
-}
-
-func decodePutApplicationParams(args [0]string, argsEscaped bool, r *http.Request) (params PutApplicationParams, _ error) {
-	q := uri.NewQueryDecoder(r.URL.Query())
-	// Decode query: userId.
-	if err := func() error {
-		cfg := uri.QueryParameterDecodingConfig{
-			Name:    "userId",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.HasParam(cfg); err == nil {
-			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.UserId = c
-				return nil
-			}); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     1,
-					MinLengthSet:  true,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["\\S"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.UserId)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "userId",
-			In:   "query",
 			Err:  err,
 		}
 	}

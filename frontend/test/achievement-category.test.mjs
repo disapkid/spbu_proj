@@ -1,38 +1,69 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { achievementCategories, searchAchievementCategories } from "../.build/domain/achievement-category.js";
+import { createPortalApi } from "../.build/infrastructure/api.js";
+import { mountCategoryPicker } from "../.build/presentation/category-picker.js";
 
-function matchingCodes(query) {
-  return searchAchievementCategories(query).map(category => category.code);
-}
-
-test("a blank query lists all categories in catalog order", () => {
-  assert.deepEqual(matchingCodes("  \t"), [
-    "10051", "10053", "60011", "60017", "70073", "7006.1", "7006.2",
-    "7006.3", "7006.4", "7006.5", "7006.6", "7006.7", "1005", "1025",
+test("the catalog comes from the authenticated API, while autocomplete sends the full query", async t => {
+  const paths = [];
+  const category = { code: "1005", name: "", descriptionHint: "Сведения о ВКР" };
+  t.mock.method(globalThis, "fetch", async (path, options) => {
+    paths.push(path);
+    assert.equal(options.headers.get("Authorization"), "Bearer test-token");
+    return Response.json([category]);
+  });
+  const api = createPortalApi({ userId: "u", token: "test-token" }, assert.fail);
+  assert.deepEqual(await api.searchCategories(""), [category]);
+  assert.deepEqual(await api.searchCategories(""), [category]);
+  assert.deepEqual(await api.searchCategories("1005 ВКР"), [category]);
+  assert.deepEqual(paths, [
+    "/api/v1/achievement-categories",
+    "/api/v1/achievement-categories?q=1005+" + encodeURIComponent("ВКР"),
   ]);
-  assert.deepEqual(searchAchievementCategories(""), achievementCategories);
-  for (const category of achievementCategories) assert.ok(category.hint.trim());
 });
 
-test("category codes retain the dot and descriptions remain separate from names", () => {
-  assert.deepEqual(matchingCodes("7006.1"), ["7006.1"]);
-  const [teaching] = searchAchievementCategories("1025");
-  assert.equal(teaching.name, "Учебная работа");
-  assert.match(teaching.hint, /^Перечень учебных дисциплин, .* номер протокола заседания ГЭК\.$/);
+test("a failed catalog request is retried on the next load", async t => {
+  let response = Response.json({ message: "Ошибка каталога" }, { status: 500 });
+  t.mock.method(globalThis, "fetch", async () => response);
+  const api = createPortalApi({ userId: "u", token: "test-token" }, assert.fail);
+  await assert.rejects(api.searchCategories(""), /Ошибка каталога/);
+  response = Response.json([]);
+  assert.deepEqual(await api.searchCategories(""), []);
 });
 
-test("the unnamed category is searchable by its description hint", () => {
-  const matches = searchAchievementCategories("вкр");
-  assert.equal(matches.length, 1);
-  assert.equal(matches[0].code, "1005");
-  assert.equal(matches[0].name, "");
-  assert.match(matches[0].hint, /^Ссылка на официально опубликованное положение о конкурсе/);
-});
+test("Enter confirms the exact code before the autocomplete response arrives", async t => {
+  const dialog = Object.assign(new EventTarget(), {
+    querySelectorAll: () => [],
+    showModal() { this.open = true; },
+    close() { this.open = false; },
+  });
+  const search = new EventTarget();
+  const results = Object.assign(new EventTarget(), { replaceChildren() {} });
+  const feedback = new EventTarget();
+  const controls = {
+    "category-dialog": dialog, "category-query": search, "category-results": results, "category-feedback": feedback,
+  };
+  for (const name of ["HTMLDialogElement", "HTMLInputElement", "HTMLDivElement", "HTMLSpanElement"]) {
+    globalThis[name] = EventTarget;
+    t.after(() => { delete globalThis[name]; });
+  }
+  globalThis.document = { getElementById: id => controls[id], activeElement: search };
+  t.after(() => { delete globalThis.document; });
 
-test("all search terms must match across code, name and hint regardless of case, order and ё", () => {
-  assert.deepEqual(matchingCodes("СЕМИНАР"), ["10053"]);
-  assert.deepEqual(matchingCodes("учЁных"), ["7006.1", "7006.2"]);
-  assert.deepEqual(matchingCodes("  учЁных  7006\tсрочность "), ["7006.2"]);
-  assert.deepEqual(matchingCodes("7006.1 срочность"), []);
+  const category = { code: "7006.1", name: "Категория", descriptionHint: "Подсказка" };
+  const { promise, resolve } = Promise.withResolvers();
+  const selections = [];
+  const open = mountCategoryPicker(
+    () => promise,
+    code => code === category.code ? category : undefined,
+    (item, index) => selections.push([item, index]),
+  );
+  open(2);
+  search.value = " 7006.1 ";
+  search.dispatchEvent(new Event("input"));
+  search.dispatchEvent(Object.assign(new Event("keydown"), { key: "Enter" }));
+  assert.deepEqual(selections, [[category, 2]]);
+  assert.equal(dialog.open, false);
+  resolve([]);
+  await promise;
+  assert.deepEqual(selections, [[category, 2]]);
 });

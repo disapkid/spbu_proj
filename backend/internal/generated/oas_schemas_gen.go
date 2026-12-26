@@ -12,18 +12,151 @@ import (
 
 type AccountLogin string
 
+// Ref: #/components/schemas/Achievement
+type Achievement struct {
+	CategoryCode string `json:"categoryCode"`
+	Description  string `json:"description"`
+	// Адреса HTTP(S) или РК в СЭД Дело (от трёх символов, только
+	// цифры, точки и дефисы, хотя бы одна цифра).
+	Links []string `json:"links"`
+	// Идентификаторы для скачивания через
+	// /achievement-documents/{documentId}.
+	Documents []AchievementDocument `json:"documents"`
+}
+
+// GetCategoryCode returns the value of CategoryCode.
+func (s *Achievement) GetCategoryCode() string {
+	return s.CategoryCode
+}
+
+// GetDescription returns the value of Description.
+func (s *Achievement) GetDescription() string {
+	return s.Description
+}
+
+// GetLinks returns the value of Links.
+func (s *Achievement) GetLinks() []string {
+	return s.Links
+}
+
+// GetDocuments returns the value of Documents.
+func (s *Achievement) GetDocuments() []AchievementDocument {
+	return s.Documents
+}
+
+// SetCategoryCode sets the value of CategoryCode.
+func (s *Achievement) SetCategoryCode(val string) {
+	s.CategoryCode = val
+}
+
+// SetDescription sets the value of Description.
+func (s *Achievement) SetDescription(val string) {
+	s.Description = val
+}
+
+// SetLinks sets the value of Links.
+func (s *Achievement) SetLinks(val []string) {
+	s.Links = val
+}
+
+// SetDocuments sets the value of Documents.
+func (s *Achievement) SetDocuments(val []AchievementDocument) {
+	s.Documents = val
+}
+
+// Ref: #/components/schemas/AchievementCategory
+type AchievementCategory struct {
+	Code            string `json:"code"`
+	Name            string `json:"name"`
+	DescriptionHint string `json:"descriptionHint"`
+}
+
+// GetCode returns the value of Code.
+func (s *AchievementCategory) GetCode() string {
+	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *AchievementCategory) GetName() string {
+	return s.Name
+}
+
+// GetDescriptionHint returns the value of DescriptionHint.
+func (s *AchievementCategory) GetDescriptionHint() string {
+	return s.DescriptionHint
+}
+
+// SetCode sets the value of Code.
+func (s *AchievementCategory) SetCode(val string) {
+	s.Code = val
+}
+
+// SetName sets the value of Name.
+func (s *AchievementCategory) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescriptionHint sets the value of DescriptionHint.
+func (s *AchievementCategory) SetDescriptionHint(val string) {
+	s.DescriptionHint = val
+}
+
+// Ref: #/components/schemas/AchievementDocument
+type AchievementDocument struct {
+	ID   DocumentId `json:"id"`
+	Name string     `json:"name"`
+	// Размер файла в байтах.
+	Size int64 `json:"size"`
+}
+
+// GetID returns the value of ID.
+func (s *AchievementDocument) GetID() DocumentId {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *AchievementDocument) GetName() string {
+	return s.Name
+}
+
+// GetSize returns the value of Size.
+func (s *AchievementDocument) GetSize() int64 {
+	return s.Size
+}
+
+// SetID sets the value of ID.
+func (s *AchievementDocument) SetID(val DocumentId) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *AchievementDocument) SetName(val string) {
+	s.Name = val
+}
+
+// SetSize sets the value of Size.
+func (s *AchievementDocument) SetSize(val int64) {
+	s.Size = val
+}
+
 // Ref: #/components/schemas/Application
 type Application struct {
-	ID    ApplicationNumber `json:"id"`
-	Title ApplicationTitle  `json:"title"`
+	ID ApplicationNumber `json:"id"`
+	// Версия содержимого заявки. Меняется при
+	// редактировании автором.
+	Revision string `json:"revision"`
+	// Личное название, только в ответе автору. У старых
+	// заявок может быть пустым.
+	Title OptString `json:"title"`
+	// Имя и фамилия автора из его профиля.
+	AuthorName string `json:"authorName"`
 	// Текущая кафедра автора заявки из его профиля.
 	Department string            `json:"department"`
 	Status     ApplicationStatus `json:"status"`
 	// Дата подачи заявки.
-	Date      time.Time              `json:"date"`
-	Summary   ApplicationSummary     `json:"summary"`
-	Story     []ApplicationStoryStep `json:"story"`
-	Documents []ApplicationDocument  `json:"documents"`
+	Date         time.Time              `json:"date"`
+	Story        []ApplicationStoryStep `json:"story"`
+	Achievements []Achievement          `json:"achievements"`
 }
 
 // GetID returns the value of ID.
@@ -31,9 +164,19 @@ func (s *Application) GetID() ApplicationNumber {
 	return s.ID
 }
 
+// GetRevision returns the value of Revision.
+func (s *Application) GetRevision() string {
+	return s.Revision
+}
+
 // GetTitle returns the value of Title.
-func (s *Application) GetTitle() ApplicationTitle {
+func (s *Application) GetTitle() OptString {
 	return s.Title
+}
+
+// GetAuthorName returns the value of AuthorName.
+func (s *Application) GetAuthorName() string {
+	return s.AuthorName
 }
 
 // GetDepartment returns the value of Department.
@@ -51,19 +194,14 @@ func (s *Application) GetDate() time.Time {
 	return s.Date
 }
 
-// GetSummary returns the value of Summary.
-func (s *Application) GetSummary() ApplicationSummary {
-	return s.Summary
-}
-
 // GetStory returns the value of Story.
 func (s *Application) GetStory() []ApplicationStoryStep {
 	return s.Story
 }
 
-// GetDocuments returns the value of Documents.
-func (s *Application) GetDocuments() []ApplicationDocument {
-	return s.Documents
+// GetAchievements returns the value of Achievements.
+func (s *Application) GetAchievements() []Achievement {
+	return s.Achievements
 }
 
 // SetID sets the value of ID.
@@ -71,9 +209,19 @@ func (s *Application) SetID(val ApplicationNumber) {
 	s.ID = val
 }
 
+// SetRevision sets the value of Revision.
+func (s *Application) SetRevision(val string) {
+	s.Revision = val
+}
+
 // SetTitle sets the value of Title.
-func (s *Application) SetTitle(val ApplicationTitle) {
+func (s *Application) SetTitle(val OptString) {
 	s.Title = val
+}
+
+// SetAuthorName sets the value of AuthorName.
+func (s *Application) SetAuthorName(val string) {
+	s.AuthorName = val
 }
 
 // SetDepartment sets the value of Department.
@@ -91,132 +239,107 @@ func (s *Application) SetDate(val time.Time) {
 	s.Date = val
 }
 
-// SetSummary sets the value of Summary.
-func (s *Application) SetSummary(val ApplicationSummary) {
-	s.Summary = val
-}
-
 // SetStory sets the value of Story.
 func (s *Application) SetStory(val []ApplicationStoryStep) {
 	s.Story = val
 }
 
-// SetDocuments sets the value of Documents.
-func (s *Application) SetDocuments(val []ApplicationDocument) {
-	s.Documents = val
+// SetAchievements sets the value of Achievements.
+func (s *Application) SetAchievements(val []Achievement) {
+	s.Achievements = val
 }
 
 func (*Application) patchAdminApplicationStatusRes() {}
-func (*Application) patchApplicationRes()            {}
 func (*Application) putApplicationRes()              {}
+func (*Application) submitApplicationDraftRes()      {}
 
-// Ref: #/components/schemas/ApplicationCreate
-type ApplicationCreateMultipart struct {
-	Title   ApplicationTitle   `json:"title"`
-	Summary ApplicationSummary `json:"summary"`
-	// Подтверждающие документы в форматах PDF, PNG и JPEG.
-	// Каждый файл передаётся отдельной частью формы с
-	// именем documents.
-	// Размер файла должен быть больше 0 и не превышать 10 МиБ.
-	// Суммарный размер файлов не должен превышать 25 МиБ.
-	Documents []ht.MultipartFile `json:"documents"`
+// Ref: #/components/schemas/ApplicationDraft
+type ApplicationDraft struct {
+	Status   ApplicationDraftStatus `json:"status"`
+	Revision string                 `json:"revision"`
+	// Личное название автора. В черновике может быть пустым.
+	Title        string        `json:"title"`
+	Achievements []Achievement `json:"achievements"`
+}
+
+// GetStatus returns the value of Status.
+func (s *ApplicationDraft) GetStatus() ApplicationDraftStatus {
+	return s.Status
+}
+
+// GetRevision returns the value of Revision.
+func (s *ApplicationDraft) GetRevision() string {
+	return s.Revision
 }
 
 // GetTitle returns the value of Title.
-func (s *ApplicationCreateMultipart) GetTitle() ApplicationTitle {
+func (s *ApplicationDraft) GetTitle() string {
 	return s.Title
 }
 
-// GetSummary returns the value of Summary.
-func (s *ApplicationCreateMultipart) GetSummary() ApplicationSummary {
-	return s.Summary
+// GetAchievements returns the value of Achievements.
+func (s *ApplicationDraft) GetAchievements() []Achievement {
+	return s.Achievements
 }
 
-// GetDocuments returns the value of Documents.
-func (s *ApplicationCreateMultipart) GetDocuments() []ht.MultipartFile {
-	return s.Documents
+// SetStatus sets the value of Status.
+func (s *ApplicationDraft) SetStatus(val ApplicationDraftStatus) {
+	s.Status = val
+}
+
+// SetRevision sets the value of Revision.
+func (s *ApplicationDraft) SetRevision(val string) {
+	s.Revision = val
 }
 
 // SetTitle sets the value of Title.
-func (s *ApplicationCreateMultipart) SetTitle(val ApplicationTitle) {
+func (s *ApplicationDraft) SetTitle(val string) {
 	s.Title = val
 }
 
-// SetSummary sets the value of Summary.
-func (s *ApplicationCreateMultipart) SetSummary(val ApplicationSummary) {
-	s.Summary = val
+// SetAchievements sets the value of Achievements.
+func (s *ApplicationDraft) SetAchievements(val []Achievement) {
+	s.Achievements = val
 }
 
-// SetDocuments sets the value of Documents.
-func (s *ApplicationCreateMultipart) SetDocuments(val []ht.MultipartFile) {
-	s.Documents = val
+func (*ApplicationDraft) getApplicationDraftRes() {}
+func (*ApplicationDraft) putApplicationDraftRes() {}
+
+type ApplicationDraftStatus string
+
+const (
+	ApplicationDraftStatusDraft ApplicationDraftStatus = "draft"
+)
+
+// AllValues returns all ApplicationDraftStatus values.
+func (ApplicationDraftStatus) AllValues() []ApplicationDraftStatus {
+	return []ApplicationDraftStatus{
+		ApplicationDraftStatusDraft,
+	}
 }
 
-// Ref: #/components/schemas/ApplicationDocument
-type ApplicationDocument struct {
-	ID   DocumentId `json:"id"`
-	Name string     `json:"name"`
-	// Размер файла в байтах.
-	Size int64 `json:"size"`
+// MarshalText implements encoding.TextMarshaler.
+func (s ApplicationDraftStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ApplicationDraftStatusDraft:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
 }
 
-// GetID returns the value of ID.
-func (s *ApplicationDocument) GetID() DocumentId {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *ApplicationDocument) GetName() string {
-	return s.Name
-}
-
-// GetSize returns the value of Size.
-func (s *ApplicationDocument) GetSize() int64 {
-	return s.Size
-}
-
-// SetID sets the value of ID.
-func (s *ApplicationDocument) SetID(val DocumentId) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *ApplicationDocument) SetName(val string) {
-	s.Name = val
-}
-
-// SetSize sets the value of Size.
-func (s *ApplicationDocument) SetSize(val int64) {
-	s.Size = val
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ApplicationDraftStatus) UnmarshalText(data []byte) error {
+	switch ApplicationDraftStatus(data) {
+	case ApplicationDraftStatusDraft:
+		*s = ApplicationDraftStatusDraft
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ApplicationNumber int64
-
-// Ref: #/components/schemas/ApplicationPatch
-type ApplicationPatch struct {
-	Title   OptApplicationTitle   `json:"title"`
-	Summary OptApplicationSummary `json:"summary"`
-}
-
-// GetTitle returns the value of Title.
-func (s *ApplicationPatch) GetTitle() OptApplicationTitle {
-	return s.Title
-}
-
-// GetSummary returns the value of Summary.
-func (s *ApplicationPatch) GetSummary() OptApplicationSummary {
-	return s.Summary
-}
-
-// SetTitle sets the value of Title.
-func (s *ApplicationPatch) SetTitle(val OptApplicationTitle) {
-	s.Title = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *ApplicationPatch) SetSummary(val OptApplicationSummary) {
-	s.Summary = val
-}
 
 // Ref: #/components/schemas/ApplicationStatus
 type ApplicationStatus string
@@ -276,12 +399,25 @@ func (s *ApplicationStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/ApplicationStatusPatch
 type ApplicationStatusPatch struct {
-	Status ApplicationStatus `json:"status"`
+	// Версия просмотренного содержимого для защиты от
+	// принятия решения по устаревшей заявке.
+	Revision OptString         `json:"revision"`
+	Status   ApplicationStatus `json:"status"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *ApplicationStatusPatch) GetRevision() OptString {
+	return s.Revision
 }
 
 // GetStatus returns the value of Status.
 func (s *ApplicationStatusPatch) GetStatus() ApplicationStatus {
 	return s.Status
+}
+
+// SetRevision sets the value of Revision.
+func (s *ApplicationStatusPatch) SetRevision(val OptString) {
+	s.Revision = val
 }
 
 // SetStatus sets the value of Status.
@@ -339,10 +475,6 @@ func (s *ApplicationStoryStep) SetDone(val bool) {
 	s.Done = val
 }
 
-type ApplicationSummary string
-
-type ApplicationTitle string
-
 type BearerAuth struct {
 	Token string
 	Roles []string
@@ -385,72 +517,148 @@ type CheckLoginNoContent struct{}
 
 func (*CheckLoginNoContent) checkLoginRes() {}
 
+type DeleteApplicationDraftBadRequest Error
+
+func (*DeleteApplicationDraftBadRequest) deleteApplicationDraftRes() {}
+
+type DeleteApplicationDraftConflict Error
+
+func (*DeleteApplicationDraftConflict) deleteApplicationDraftRes() {}
+
+type DeleteApplicationDraftInternalServerError Error
+
+func (*DeleteApplicationDraftInternalServerError) deleteApplicationDraftRes() {}
+
+// DeleteApplicationDraftNoContent is response for DeleteApplicationDraft operation.
+type DeleteApplicationDraftNoContent struct{}
+
+func (*DeleteApplicationDraftNoContent) deleteApplicationDraftRes() {}
+
 type DocumentId int64
 
-type DownloadApplicationDocumentBadRequest Error
+type DownloadAchievementDocumentBadRequest Error
 
-func (*DownloadApplicationDocumentBadRequest) downloadApplicationDocumentRes() {}
+func (*DownloadAchievementDocumentBadRequest) downloadAchievementDocumentRes() {}
 
-type DownloadApplicationDocumentInternalServerError Error
+type DownloadAchievementDocumentInternalServerError Error
 
-func (*DownloadApplicationDocumentInternalServerError) downloadApplicationDocumentRes() {}
+func (*DownloadAchievementDocumentInternalServerError) downloadAchievementDocumentRes() {}
 
-type DownloadApplicationDocumentNotFound Error
+type DownloadAchievementDocumentNotFound Error
 
-func (*DownloadApplicationDocumentNotFound) downloadApplicationDocumentRes() {}
+func (*DownloadAchievementDocumentNotFound) downloadAchievementDocumentRes() {}
 
-type DownloadApplicationDocumentOK struct {
+type DownloadAchievementDocumentOK struct {
 	Data io.Reader
 }
 
 // Read reads data from the Data reader.
 //
 // Kept to satisfy the io.Reader interface.
-func (s DownloadApplicationDocumentOK) Read(p []byte) (n int, err error) {
+func (s DownloadAchievementDocumentOK) Read(p []byte) (n int, err error) {
 	if s.Data == nil {
 		return 0, io.EOF
 	}
 	return s.Data.Read(p)
 }
 
-// DownloadApplicationDocumentOKHeaders wraps DownloadApplicationDocumentOK with response headers.
-type DownloadApplicationDocumentOKHeaders struct {
+// DownloadAchievementDocumentOKHeaders wraps DownloadAchievementDocumentOK with response headers.
+type DownloadAchievementDocumentOKHeaders struct {
 	CacheControl       string
 	ContentDisposition string
-	Response           DownloadApplicationDocumentOK
+	Response           DownloadAchievementDocumentOK
 }
 
 // GetCacheControl returns the value of CacheControl.
-func (s *DownloadApplicationDocumentOKHeaders) GetCacheControl() string {
+func (s *DownloadAchievementDocumentOKHeaders) GetCacheControl() string {
 	return s.CacheControl
 }
 
 // GetContentDisposition returns the value of ContentDisposition.
-func (s *DownloadApplicationDocumentOKHeaders) GetContentDisposition() string {
+func (s *DownloadAchievementDocumentOKHeaders) GetContentDisposition() string {
 	return s.ContentDisposition
 }
 
 // GetResponse returns the value of Response.
-func (s *DownloadApplicationDocumentOKHeaders) GetResponse() DownloadApplicationDocumentOK {
+func (s *DownloadAchievementDocumentOKHeaders) GetResponse() DownloadAchievementDocumentOK {
 	return s.Response
 }
 
 // SetCacheControl sets the value of CacheControl.
-func (s *DownloadApplicationDocumentOKHeaders) SetCacheControl(val string) {
+func (s *DownloadAchievementDocumentOKHeaders) SetCacheControl(val string) {
 	s.CacheControl = val
 }
 
 // SetContentDisposition sets the value of ContentDisposition.
-func (s *DownloadApplicationDocumentOKHeaders) SetContentDisposition(val string) {
+func (s *DownloadAchievementDocumentOKHeaders) SetContentDisposition(val string) {
 	s.ContentDisposition = val
 }
 
 // SetResponse sets the value of Response.
-func (s *DownloadApplicationDocumentOKHeaders) SetResponse(val DownloadApplicationDocumentOK) {
+func (s *DownloadAchievementDocumentOKHeaders) SetResponse(val DownloadAchievementDocumentOK) {
 	s.Response = val
 }
 
-func (*DownloadApplicationDocumentOKHeaders) downloadApplicationDocumentRes() {}
+func (*DownloadAchievementDocumentOKHeaders) downloadAchievementDocumentRes() {}
+
+// Ref: #/components/schemas/DraftForm
+type DraftFormMultipart struct {
+	// Строка JSON с полями revision (пустая строка при создании),
+	// title (личное название в одну строку,
+	// необязательно для черновика, крайние пробелы
+	// удаляются) и achievements (непустой массив).
+	// Для каждого достижения передайте categoryCode и description
+	// (строки), links (массив ссылок),
+	// documentIds (массив идентификаторов сохраняемых файлов) и
+	// fileCount
+	// (неотрицательное целое число новых файлов). Пустые
+	// ссылки игнорируются.
+	// Для черновика берите идентификаторы из его последней
+	// версии, при создании передайте пустой массив.
+	// При редактировании поданной заявки укажите
+	// идентификаторы из achievements[].documents[].id этой заявки.
+	Payload string `json:"payload"`
+	// Новые файлы по одному в каждой части documents. Допустимы
+	// PDF, JPG, JPEG, PNG, DOC и DOCX.
+	// От одного байта до 10 МиБ на документ и не более 25 МиБ
+	// на всю заявку с сохранёнными файлами.
+	Documents []ht.MultipartFile `json:"documents"`
+}
+
+// GetPayload returns the value of Payload.
+func (s *DraftFormMultipart) GetPayload() string {
+	return s.Payload
+}
+
+// GetDocuments returns the value of Documents.
+func (s *DraftFormMultipart) GetDocuments() []ht.MultipartFile {
+	return s.Documents
+}
+
+// SetPayload sets the value of Payload.
+func (s *DraftFormMultipart) SetPayload(val string) {
+	s.Payload = val
+}
+
+// SetDocuments sets the value of Documents.
+func (s *DraftFormMultipart) SetDocuments(val []ht.MultipartFile) {
+	s.Documents = val
+}
+
+// Ref: #/components/schemas/DraftSubmission
+type DraftSubmission struct {
+	Revision string `json:"revision"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *DraftSubmission) GetRevision() string {
+	return s.Revision
+}
+
+// SetRevision sets the value of Revision.
+func (s *DraftSubmission) SetRevision(val string) {
+	s.Revision = val
+}
 
 // Ref: #/components/schemas/Error
 type Error struct {
@@ -551,6 +759,31 @@ func (s *FacultyProfile) SetTerm(val string) {
 }
 
 func (*FacultyProfile) getPersonalDataRes() {}
+
+type GetAchievementCategoriesBadRequest Error
+
+func (*GetAchievementCategoriesBadRequest) getAchievementCategoriesRes() {}
+
+type GetAchievementCategoriesInternalServerError Error
+
+func (*GetAchievementCategoriesInternalServerError) getAchievementCategoriesRes() {}
+
+type GetAchievementCategoriesOKApplicationJSON []AchievementCategory
+
+func (*GetAchievementCategoriesOKApplicationJSON) getAchievementCategoriesRes() {}
+
+type GetApplicationDraftConflict Error
+
+func (*GetApplicationDraftConflict) getApplicationDraftRes() {}
+
+type GetApplicationDraftInternalServerError Error
+
+func (*GetApplicationDraftInternalServerError) getApplicationDraftRes() {}
+
+// GetApplicationDraftNoContent is response for GetApplicationDraft operation.
+type GetApplicationDraftNoContent struct{}
+
+func (*GetApplicationDraftNoContent) getApplicationDraftRes() {}
 
 type GetApplicationListBadRequest Error
 
@@ -824,98 +1057,6 @@ func (o NilDate) Or(d time.Time) time.Time {
 
 type NotificationEmail string
 
-// NewOptApplicationSummary returns new OptApplicationSummary with value set to v.
-func NewOptApplicationSummary(v ApplicationSummary) OptApplicationSummary {
-	return OptApplicationSummary{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptApplicationSummary is optional ApplicationSummary.
-type OptApplicationSummary struct {
-	Value ApplicationSummary
-	Set   bool
-}
-
-// IsSet returns true if OptApplicationSummary was set.
-func (o OptApplicationSummary) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptApplicationSummary) Reset() {
-	var v ApplicationSummary
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptApplicationSummary) SetTo(v ApplicationSummary) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptApplicationSummary) Get() (v ApplicationSummary, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptApplicationSummary) Or(d ApplicationSummary) ApplicationSummary {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptApplicationTitle returns new OptApplicationTitle with value set to v.
-func NewOptApplicationTitle(v ApplicationTitle) OptApplicationTitle {
-	return OptApplicationTitle{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptApplicationTitle is optional ApplicationTitle.
-type OptApplicationTitle struct {
-	Value ApplicationTitle
-	Set   bool
-}
-
-// IsSet returns true if OptApplicationTitle was set.
-func (o OptApplicationTitle) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptApplicationTitle) Reset() {
-	var v ApplicationTitle
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptApplicationTitle) SetTo(v ApplicationTitle) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptApplicationTitle) Get() (v ApplicationTitle, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptApplicationTitle) Or(d ApplicationTitle) ApplicationTitle {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptString returns new OptString with value set to v.
 func NewOptString(v string) OptString {
 	return OptString{
@@ -982,22 +1123,6 @@ type PatchAdminApplicationStatusNotFound Error
 
 func (*PatchAdminApplicationStatusNotFound) patchAdminApplicationStatusRes() {}
 
-type PatchApplicationBadRequest Error
-
-func (*PatchApplicationBadRequest) patchApplicationRes() {}
-
-type PatchApplicationForbidden Error
-
-func (*PatchApplicationForbidden) patchApplicationRes() {}
-
-type PatchApplicationInternalServerError Error
-
-func (*PatchApplicationInternalServerError) patchApplicationRes() {}
-
-type PatchApplicationNotFound Error
-
-func (*PatchApplicationNotFound) patchApplicationRes() {}
-
 type PutApplicationBadRequest Error
 
 func (*PutApplicationBadRequest) putApplicationRes() {}
@@ -1006,6 +1131,18 @@ type PutApplicationConflict Error
 
 func (*PutApplicationConflict) putApplicationRes() {}
 
+type PutApplicationDraftBadRequest Error
+
+func (*PutApplicationDraftBadRequest) putApplicationDraftRes() {}
+
+type PutApplicationDraftConflict Error
+
+func (*PutApplicationDraftConflict) putApplicationDraftRes() {}
+
+type PutApplicationDraftInternalServerError Error
+
+func (*PutApplicationDraftInternalServerError) putApplicationDraftRes() {}
+
 type PutApplicationForbidden Error
 
 func (*PutApplicationForbidden) putApplicationRes() {}
@@ -1013,6 +1150,10 @@ func (*PutApplicationForbidden) putApplicationRes() {}
 type PutApplicationInternalServerError Error
 
 func (*PutApplicationInternalServerError) putApplicationRes() {}
+
+type PutApplicationNotFound Error
+
+func (*PutApplicationNotFound) putApplicationRes() {}
 
 type PutAvatarBadRequest Error
 
@@ -1150,6 +1291,18 @@ func (s *RegisterResponse) SetUserId(val string) {
 
 func (*RegisterResponse) registerRes() {}
 
+type SubmitApplicationDraftBadRequest Error
+
+func (*SubmitApplicationDraftBadRequest) submitApplicationDraftRes() {}
+
+type SubmitApplicationDraftConflict Error
+
+func (*SubmitApplicationDraftConflict) submitApplicationDraftRes() {}
+
+type SubmitApplicationDraftInternalServerError Error
+
+func (*SubmitApplicationDraftInternalServerError) submitApplicationDraftRes() {}
+
 // UnauthorizedHeaders wraps Error with response headers.
 type UnauthorizedHeaders struct {
 	WWWAuthenticate OptString
@@ -1176,11 +1329,15 @@ func (s *UnauthorizedHeaders) SetResponse(val Error) {
 	s.Response = val
 }
 
-func (*UnauthorizedHeaders) downloadApplicationDocumentRes() {}
+func (*UnauthorizedHeaders) deleteApplicationDraftRes()      {}
+func (*UnauthorizedHeaders) downloadAchievementDocumentRes() {}
+func (*UnauthorizedHeaders) getAchievementCategoriesRes()    {}
+func (*UnauthorizedHeaders) getApplicationDraftRes()         {}
 func (*UnauthorizedHeaders) getApplicationListRes()          {}
 func (*UnauthorizedHeaders) getAvatarRes()                   {}
 func (*UnauthorizedHeaders) getPersonalDataRes()             {}
 func (*UnauthorizedHeaders) patchAdminApplicationStatusRes() {}
-func (*UnauthorizedHeaders) patchApplicationRes()            {}
+func (*UnauthorizedHeaders) putApplicationDraftRes()         {}
 func (*UnauthorizedHeaders) putApplicationRes()              {}
 func (*UnauthorizedHeaders) putAvatarRes()                   {}
+func (*UnauthorizedHeaders) submitApplicationDraftRes()      {}

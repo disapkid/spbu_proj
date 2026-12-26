@@ -27,8 +27,8 @@ description: Применяй после изменений Go, TypeScript ил�
 | Правила заявок и профиля | В [domain/application](../../../backend/internal/domain/application/) проверь достижения и переходы статусов, в [domain/user](../../../backend/internal/domain/user/) — правила профиля и доступа. |
 | Сценарий и его зависимости | В `usecase/<operationId>/usecase_test.go` проверь вызовы репозитория и хранилища, обработку ошибок и результат операции. |
 | Преобразование данных | Проверь локальные преобразования `dto.go` через обработчик. Для [общего ответа](../../../backend/internal/api/internal/response/) проверь поля заявки, даты и подписи этапов истории для каждого статуса. |
-| HTTP, сессия и права | В `backend/internal/api/<operationId>/handler_test.go` используй [apitest](../../../backend/internal/api/internal/apitest/). Проверь статус и тело ответа для затронутых ролей. Для скачивания проверь также документ от другой заявки. |
-| Отмена контекста | Для новой ручки вызови обработчик напрямую с отменённым контекстом. Ожидай `context.Canceled` до вызова сценария. Для скачивания проверь [отмену между чтением SQLite и обращением к S3](../../../backend/internal/usecase/download_application_document/usecase_test.go). |
+| HTTP, сессия и права | В `backend/internal/api/<operationId>/handler_test.go` используй [apitest](../../../backend/internal/api/internal/apitest/). Проверь статус и тело ответа для затронутых ролей. Для скачивания проверь доступ автора, постороннего пользователя и администратора до и после подачи. |
+| Отмена контекста | Для новой ручки вызови обработчик напрямую с отменённым контекстом. Ожидай `context.Canceled` до вызова сценария. Для скачивания проверь [отмену между чтением SQLite и обращением к S3](../../../backend/internal/usecase/download_achievement_document/usecase_test.go). |
 | Транзакции, миграции и ошибки хранилища | Используй временную SQLite и управляемые сбои хранилища. После отказа проверь состояние записей и очистку созданных объектов. Для новой миграции сверь список файлов в [apitest.NewServer](../../../backend/internal/api/internal/apitest/server.go). |
 | Сценарии клиента, HTTP и сессия | В [frontend/test/](../../../frontend/test/) используй `node:test`. Сверь параметры, поля multipart, обработку ошибок и смену сессии с контрактом и поведением клиента. |
 
@@ -38,7 +38,7 @@ description: Применяй после изменений Go, TypeScript ил�
 
 Используй изолированные данные и команды из [playbook](../../../memory-bank/playbook.md) и [README](../../../README.md). Не запускай тесты на рабочих сервисах.
 
-- После серверных изменений выполни в `backend/` команды `go test ./...` и `go vet ./...`. Для проверки отдельного теста используй `go test -v -count=1 -run '^TestDownloadApplicationDocument$' ./internal/api/download_application_document` или подставь имя и пакет своего теста.
+- После серверных изменений выполни в `backend/` команды `go test ./...` и `go vet ./...`. Для проверки отдельного теста используй `go test -v -count=1 -run '^TestAccessBeforeAndAfterSubmission$' ./internal/api/download_achievement_document` или подставь имя и пакет своего теста.
 - После клиентских изменений проверь наличие Node.js и npm, затем в `frontend/` выполни `npm run typecheck` и `npm test`. [Тестовый скрипт](../../../frontend/package.json) включает сборку.
 - После правок Compose выполни из корня `docker compose config --quiet` или `docker-compose config --quiet`.
 

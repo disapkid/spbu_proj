@@ -1,6 +1,31 @@
 import { attachmentField } from "./attachment-field.js";
 import { statusLabels } from "./application-status.js";
 
+function titleField(id: string): string {
+  return `<div class="field">
+    <label for="${id}">Название заявки</label>
+    <input id="${id}" type="text" aria-describedby="${id}-hint" placeholder="Например, Осенний семестр 2026">
+    <span class="draft-note" id="${id}-hint">Название видно только вам. Оно обязательно для подачи.</span>
+  </div>`;
+}
+
+function confirmationDialog(id: string, key: string, heading: string, message: string, action: string): string {
+  return `
+    <dialog class="confirmation-dialog" id="${id}" aria-labelledby="${key}-heading" aria-describedby="${key}-message">
+      <div class="form-bar">
+        <h2 class="form-bar-title" id="${key}-heading">${heading}</h2>
+        <button class="close-btn" type="button" data-dismiss aria-label="Закрыть окно подтверждения">×</button>
+      </div>
+      <div class="form-body">
+        <p id="${key}-message">${message}</p>
+        <div class="remove-actions">
+          <button type="button" class="pill pill-secondary" data-dismiss autofocus>Отмена</button>
+          <button type="button" class="pill pill-danger" id="confirm-${key}" data-confirm>${action}</button>
+        </div>
+      </div>
+    </dialog>`;
+}
+
 export function workspaceLayout(isAdmin: boolean): string {
   return `
   <!-- Sidebar -->
@@ -82,7 +107,7 @@ ${isAdmin ? "" : `
             <thead>
               <tr>
                 <th scope="col">Заявка</th>
-                <th scope="col">Кафедра</th>
+                <th scope="col">${isAdmin ? "Автор" : "Кафедра"}</th>
                 <th scope="col">Статус</th>
                 <th scope="col">Дата подачи</th>
               </tr>
@@ -92,40 +117,57 @@ ${isAdmin ? "" : `
         </div>
 
         <!-- Application Story Detail -->
-        <div class="story-panel" id="story-panel" aria-live="polite">
-          <div class="story-top">
-            <div>
-              <div class="story-title" id="story-title"></div>
-              <div class="story-sub" id="story-sub"></div>
+        <div class="disclosure-content" id="story-panel" aria-live="polite" inert>
+          <div>
+            <div class="story-panel">
+              <div class="story-top">
+                <div>
+                  <div class="story-title" id="story-title"></div>
+                  <div class="story-sub" id="story-sub"></div>
+                </div>
+                <button class="close-btn" id="close-story" type="button" aria-label="Закрыть историю заявки">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+${isAdmin ? "" : `
+              <button class="pill pill-secondary pill-sm" id="edit-application" type="button" aria-haspopup="dialog" hidden>Редактировать заявку</button>`}
+              <form id="review-application" hidden>
+                <label for="next-status">Новый статус</label>
+                <select id="next-status"></select>
+                <button class="pill pill-outline pill-sm" type="submit">Изменить статус</button>
+              </form>
+              <p id="story-feedback" role="status"></p>
+              <div class="story-timeline" id="story-timeline"></div>
+              <div id="story-achievements"></div>
             </div>
-            <button class="close-btn" id="close-story" type="button" aria-label="Закрыть историю заявки">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-          </div>
-          <form id="review-application" hidden>
-            <label for="next-status">Новый статус</label>
-            <select id="next-status"></select>
-            <button class="pill pill-outline pill-sm" type="submit">Изменить статус</button>
-          </form>
-          <p id="story-feedback" role="status"></p>
-          <div class="story-timeline" id="story-timeline"></div>
-          <form id="edit-application" class="field" hidden>
-            <label for="edit-title">Название заявки</label><input id="edit-title" required>
-            <label for="edit-summary">Краткое описание</label><textarea id="edit-summary" required></textarea>
-            <button class="pill pill-outline pill-sm" type="submit">Сохранить изменения</button>
-          </form>
-          <button class="pill pill-outline pill-sm" id="start-edit" type="button" hidden>Редактировать</button>
-          <div class="story-documents" id="story-documents" hidden>
-            <h2>Подтверждающие документы</h2>
-            <ul id="story-document-list"></ul>
           </div>
         </div>
       </section>
 
 ${isAdmin ? "" : `
+      <dialog id="application-edit" aria-labelledby="edit-heading">
+        <form id="edit-form">
+          <div class="form-bar">
+            <h2 class="form-bar-title" id="edit-heading"></h2>
+            <button class="close-btn" type="button" data-dismiss aria-label="Закрыть редактирование">×</button>
+          </div>
+          <div class="form-body">
+            ${titleField("edit-title")}
+            <div id="edit-achievements"></div>
+            <p class="form-error" id="edit-error" role="alert" tabindex="-1" hidden></p>
+          </div>
+          <div class="draft-actions">
+            <button type="submit" id="save-edit" class="pill pill-primary">Сохранить изменения</button>
+            <button type="button" class="pill pill-secondary" data-dismiss>Отмена</button>
+          </div>
+        </form>
+      </dialog>
+      ${confirmationDialog("leave-edit-dialog", "leave", "Закрыть без сохранения?",
+        "Изменения в заявке будут потеряны.", "Закрыть без сохранения")}
+
       <!-- VIEW 2: APPLICATION FORM -->
       <section class="view" id="view-form" aria-labelledby="heading-form">
         <div class="view-header">
@@ -137,21 +179,27 @@ ${isAdmin ? "" : `
 
         <form class="form-card" id="application-form">
           <div class="form-bar">
-            <h2 class="form-bar-title">Достижения <span id="achievement-count"></span></h2>
+            <h2 class="form-bar-title">Заявка на премирование</h2>
             <span class="tag tag-draft">Черновик</span>
           </div>
           <div class="form-body">
-            <p class="draft-note">Черновик хранится только в этом браузере. Отправка пока недоступна.</p>
+            ${titleField("application-title")}
+            <div class="field">
+              <h2 class="form-bar-title">Достижения <span id="achievement-count"></span></h2>
+              <p class="draft-note">К каждому достижению добавьте описание и подтверждение — ссылку, РК в СЭД «Дело» или документ. Незаполненную заявку можно сохранить как черновик.</p>
+            </div>
             <div id="achievements"></div>
             <button type="button" id="add-achievement" class="pill pill-secondary" aria-haspopup="dialog">
               <span aria-hidden="true">+</span> Добавить достижение
             </button>
-            <p class="form-error" id="application-error" role="alert" hidden></p>
+            <p class="form-error" id="application-error" role="alert" tabindex="-1" hidden></p>
+            <button type="button" class="draft-link" id="retry-draft" hidden>Загрузить черновик ещё раз</button>
           </div>
           <div class="draft-actions">
-            <button type="submit" id="save-draft" class="pill pill-primary">Сохранить черновик</button>
+            <button type="submit" id="save-draft" class="pill pill-secondary">Сохранить черновик</button>
+            <button type="button" id="submit-application" class="pill pill-primary">Подать заявку</button>
             <span id="draft-status" role="status"></span>
-            <button type="button" id="discard-draft" class="draft-link" hidden>Удалить черновик</button>
+            <button type="button" id="discard-draft" class="draft-link" aria-haspopup="dialog" hidden>Удалить черновик</button>
           </div>
         </form>
 
@@ -169,19 +217,9 @@ ${isAdmin ? "" : `
           <div id="category-results"></div>
         </dialog>
 
-        <dialog id="remove-achievement-dialog" aria-labelledby="remove-heading" aria-describedby="remove-message">
-          <div class="form-bar">
-            <h2 class="form-bar-title" id="remove-heading">Удалить достижение?</h2>
-            <button class="close-btn" type="button" data-dismiss aria-label="Закрыть окно подтверждения">×</button>
-          </div>
-          <div class="form-body">
-            <p id="remove-message"></p>
-            <div class="remove-actions">
-              <button type="button" class="pill pill-secondary" data-dismiss autofocus>Отмена</button>
-              <button type="button" class="pill pill-danger" id="confirm-remove">Удалить</button>
-            </div>
-          </div>
-        </dialog>
+        ${confirmationDialog("remove-achievement-dialog", "remove", "Удалить достижение?", "", "Удалить")}
+        ${confirmationDialog("discard-draft-dialog", "discard", "Удалить черновик?",
+          "Все достижения, ссылки и документы в черновике будут удалены. Восстановить черновик не получится.", "Удалить")}
       </section>`}
 
       <!-- VIEW 3: PRIVATE ACCOUNT -->

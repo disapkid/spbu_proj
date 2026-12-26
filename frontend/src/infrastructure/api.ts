@@ -1,6 +1,8 @@
 import { LoginTakenError, type Registration } from "../domain/registration.js";
-import type { ApplicationCreate } from "../application/applications.js";
-import type { Application, ApplicationStatus } from "../domain/application.js";
+import { DraftConflictError, type DraftAchievement } from "../application/drafts.js";
+import type { AchievementCategory } from "../domain/achievement-category.js";
+import type { Application, ApplicationDraft, ApplicationStatus } from "../domain/application.js";
+import { evidenceLinks } from "../domain/evidence.js";
 import type { FacultyProfile } from "../domain/faculty-profile.js";
 
 export interface Session {
@@ -63,6 +65,7 @@ async function request(path: string, options: RequestInit = {}, onUnauthorized?:
     const error = await response.json().catch(() => null);
     const message = error?.message || "Не удалось выполнить запрос.";
     if (response.status === 409 && path.startsWith("/auth/")) throw new LoginTakenError(message);
+    if (response.status === 409 && path.startsWith("/application-draft")) throw new DraftConflictError(message);
     throw new Error(`${message} (HTTP ${response.status})`);
   }
   return response;
@@ -78,6 +81,24 @@ export const authApi = {
   register: (fields: Registration) => request("/auth/register", json("POST", fields)).then(readJson<{userId: string}>),
 };
 
+function applicationForm(revision: string, title: string, achievements: readonly DraftAchievement[]): FormData {
+  const body = new FormData();
+  body.set("payload", JSON.stringify({
+    revision, title,
+    achievements: achievements.map(item => ({
+      categoryCode: item.categoryCode,
+      description: item.description,
+      links: evidenceLinks(item.links),
+      documentIds: item.documents.map(doc => doc.id),
+      fileCount: item.files.length,
+    })),
+  }));
+  for (const item of achievements) {
+    for (const file of item.files) body.append("documents", file);
+  }
+  return body;
+}
+
 export function createPortalApi(session: Session, onUnauthorized: () => void) {
   function authorizedResponse(path: string, options: RequestInit = {}) {
     const headers = new Headers(options.headers);
@@ -87,28 +108,44 @@ export function createPortalApi(session: Session, onUnauthorized: () => void) {
   function authorized<T>(path: string, options: RequestInit = {}) {
     return authorizedResponse(path, options).then(readJson<T>);
   }
+  let catalog: Promise<AchievementCategory[]> | undefined;
   const user = new URLSearchParams({ userId: session.userId });
   return {
     profile: () => authorized<FacultyProfile>("/personal-data?" + user),
     list(filter: ApplicationStatus | "") {
       return authorized<Application[]>("/applications?" + new URLSearchParams({ filter }));
     },
-    create(draft: ApplicationCreate) {
-      const body = new FormData();
-      body.set("title", draft.title);
-      body.set("summary", draft.summary);
-      for (const file of draft.documents) body.append("documents", file);
-      return authorized<Application>("/applications?" + user, { method: "PUT", body });
+    searchCategories(query: string) {
+      if (query) return authorized<AchievementCategory[]>("/achievement-categories?" + new URLSearchParams({ q: query }));
+      catalog ??= authorized<AchievementCategory[]>("/achievement-categories").catch(error => {
+        catalog = undefined;
+        throw error;
+      });
+      return catalog;
     },
-    edit(id: number, title: string, summary: string) {
-      return authorized<Application>(`/applications/${id}?${user}`, json("PATCH", { title, summary }));
+    async loadDraft(): Promise<ApplicationDraft | null> {
+      const response = await authorizedResponse("/application-draft");
+      return response.status === 204 ? null : response.json();
     },
-    changeStatus(id: number, status: ApplicationStatus) {
-      return authorized<Application>(`/admin/applications/${id}/status`, json("PATCH", { status }));
+    saveDraft(revision: string, title: string, achievements: readonly DraftAchievement[]) {
+      const body = applicationForm(revision, title, achievements);
+      return authorized<ApplicationDraft>("/application-draft", { method: "PUT", body });
     },
-    async downloadDocument(applicationId: number, documentId: number): Promise<Blob> {
-      const response = await authorizedResponse(`/applications/${applicationId}/documents/${documentId}`);
-      return response.blob();
+    deleteDraft(revision: string) {
+      return authorized<void>("/application-draft?" + new URLSearchParams({ revision }), { method: "DELETE" });
+    },
+    submitDraft(revision: string) {
+      return authorized<Application>("/application-draft/submit", json("POST", { revision }));
+    },
+    async downloadAchievementDocument(id: number): Promise<Blob> {
+      return (await authorizedResponse(`/achievement-documents/${id}`)).blob();
+    },
+    updateApplication(id: number, revision: string, title: string, achievements: readonly DraftAchievement[]) {
+      const body = applicationForm(revision, title, achievements);
+      return authorized<Application>("/applications/" + id, { method: "PUT", body });
+    },
+    changeStatus(id: number, status: ApplicationStatus, revision: string) {
+      return authorized<Application>(`/admin/applications/${id}/status`, json("PATCH", { status, revision }));
     },
     async readAvatar(): Promise<Blob | null> {
       const response = await authorizedResponse("/personal-data/avatar?" + user);

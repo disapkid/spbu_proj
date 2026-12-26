@@ -18,16 +18,20 @@ import (
 	"spbu_proj/internal/storage"
 	"spbu_proj/internal/usecase/authenticate"
 	checklogin "spbu_proj/internal/usecase/check_login"
-	download "spbu_proj/internal/usecase/download_application_document"
+	deletedraft "spbu_proj/internal/usecase/delete_application_draft"
+	downloadevidence "spbu_proj/internal/usecase/download_achievement_document"
+	categories "spbu_proj/internal/usecase/get_achievement_categories"
+	getdraft "spbu_proj/internal/usecase/get_application_draft"
 	listapplications "spbu_proj/internal/usecase/get_application_list"
 	getavatar "spbu_proj/internal/usecase/get_avatar"
 	getprofile "spbu_proj/internal/usecase/get_personal_data"
 	"spbu_proj/internal/usecase/login"
 	patchstatus "spbu_proj/internal/usecase/patch_admin_application_status"
-	patchapplication "spbu_proj/internal/usecase/patch_application"
 	putapplication "spbu_proj/internal/usecase/put_application"
+	putdraft "spbu_proj/internal/usecase/put_application_draft"
 	putavatar "spbu_proj/internal/usecase/put_avatar"
 	"spbu_proj/internal/usecase/register"
+	submitdraft "spbu_proj/internal/usecase/submit_application_draft"
 )
 
 func main() {
@@ -55,18 +59,22 @@ func run(ctx context.Context) error {
 		return err
 	}
 	handler, err := api.NewServer(api.UseCases{
-		Register:                register.New(db),
-		CheckLogin:              checklogin.New(db),
-		Login:                   login.New(db),
-		Authenticate:            authenticate.New(db),
-		ListApplications:        listapplications.New(db),
-		ReadProfile:             getprofile.New(db),
-		DownloadDocument:        download.New(db, objects),
-		GetAvatar:               getavatar.New(db, objects),
-		PutAvatar:               putavatar.New(db, objects),
-		CreateApplication:       putapplication.New(db, objects),
-		EditApplication:         patchapplication.New(db),
-		ChangeApplicationStatus: patchstatus.New(db),
+		DownloadAchievementDocument: downloadevidence.New(db, objects),
+		SubmitApplicationDraft:      submitdraft.New(db),
+		DeleteApplicationDraft:      deletedraft.New(db, objects),
+		PutApplication:              putapplication.New(db, objects),
+		PutApplicationDraft:         putdraft.New(db, objects),
+		GetApplicationDraft:         getdraft.New(db),
+		GetAchievementCategories:    categories.New(),
+		Register:                    register.New(db),
+		CheckLogin:                  checklogin.New(db),
+		Login:                       login.New(db),
+		Authenticate:                authenticate.New(db),
+		ListApplications:            listapplications.New(db),
+		ReadProfile:                 getprofile.New(db),
+		GetAvatar:                   getavatar.New(db, objects),
+		PutAvatar:                   putavatar.New(db, objects),
+		ChangeApplicationStatus:     patchstatus.New(db),
 	})
 	if err != nil {
 		return fmt.Errorf("initialize HTTP server: %w", err)

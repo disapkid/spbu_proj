@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,9 +41,6 @@ func TestAchievementCategories(t *testing.T) {
 			!strings.Contains(category.DescriptionHint, text.hint) {
 			t.Errorf("wrong name or hint for %s: %+v", code, category)
 		}
-		if category.RequiresEvidence != (code == "1005" || code == "1025") {
-			t.Errorf("wrong evidence requirement for %s", code)
-		}
 		if got, ok := (Achievement{CategoryCode: code}).Category(); !ok || got != category {
 			t.Errorf("lookup for %s returned %+v, %t", code, got, ok)
 		}
@@ -50,8 +48,8 @@ func TestAchievementCategories(t *testing.T) {
 }
 
 func TestApplicationValidateAchievements(t *testing.T) {
-	lesson := Achievement{CategoryCode: "10051", Description: "Открытая лекция"}
-	seminar := Achievement{CategoryCode: "10053", Description: "Научный семинар"}
+	lesson := Achievement{CategoryCode: "10051", Description: "Открытая лекция", Links: []string{"123"}}
+	seminar := Achievement{CategoryCode: "10053", Description: "Научный семинар", Links: []string{"https://example.org"}}
 	for _, tc := range []struct {
 		name         string
 		achievements []Achievement
@@ -76,18 +74,18 @@ func TestApplicationValidateAchievements(t *testing.T) {
 
 func TestAchievementEvidence(t *testing.T) {
 	doc := Document{Name: "report.pdf", Size: 1024}
-	for _, code := range []string{"1005", "1025"} {
+	for _, category := range AchievementCategories() {
+		code := category.Code
 		t.Run(code, func(t *testing.T) {
 			achievement := Achievement{CategoryCode: code, Description: "Результаты работы"}
 			app := Application{
-				Documents: []Document{doc},
 				Achievements: []Achievement{
 					{CategoryCode: code, Description: "Другая работа", Documents: []Document{doc}},
 					achievement,
 				},
 			}
 			if err := app.ValidateAchievements(); !errors.Is(err, domainerrors.ErrMissingEvidence) {
-				t.Fatalf("application or sibling documents must not count as evidence, got %v", err)
+				t.Fatalf("sibling documents must not count as evidence, got %v", err)
 			}
 			achievement.Links = []string{"  "}
 			achievement.Documents = []Document{{Name: "empty.pdf"}, {Size: 1024}}
@@ -105,5 +103,54 @@ func TestAchievementEvidence(t *testing.T) {
 				t.Fatalf("document only: %v", err)
 			}
 		})
+	}
+}
+
+func TestEvidenceLinks(t *testing.T) {
+	for _, link := range []string{"123", "1.-", "12-3.4", "HTTP://example.org", "https://example.org/#a%01b", "https://пример.рф/a?q=1#b",
+		"http://[::1]:65535/a%20b?q=%25", "https://[2001:db8::7]/", "https://192.0.2.255:443/", "https://123.example.org/"} {
+		a := Achievement{Links: []string{" ", " " + link + " ", "", "12.3"}}
+		if err := a.PrepareDraft(); err != nil || !slices.Equal(a.Links, []string{link, "12.3"}) {
+			t.Errorf("prepare %q: got %v, %v", link, a.Links, err)
+		}
+		a.CategoryCode, a.Description = "1025", "Занятие"
+		if err := a.Validate(); err != nil {
+			t.Errorf("submit %q: %v", link, err)
+		}
+	}
+	for _, link := range []string{"12", "--.", "12а", "1 2", "+12", "example.org", "javascript:alert(1)", "ftp://host",
+		"http:///path", "https://:80", "https://host:65536", "https://host/a b", "https://host\\a", "https://host/%xy", "https://example.org/#a\x01b", "https://example.org/#a\x7fb",
+		"https://[not-ip]/", "https://host/?q=%xy", "https://[127.0.0.1]/"} {
+		a := Achievement{CategoryCode: "10051", Description: "Доклад", Links: []string{"123", link},
+			Documents: []Document{{Name: "report.pdf", Size: 123}}}
+		if !errors.Is(a.PrepareDraft(), domainerrors.ErrInvalidEvidenceLink) || !errors.Is(a.Validate(), domainerrors.ErrInvalidEvidenceLink) {
+			t.Errorf("invalid link %q must fail even with other evidence", link)
+		}
+	}
+}
+
+func TestInvalidHostCannotServeAsOnlyEvidence(t *testing.T) {
+	for _, link := range []string{"https://example.org]/", "https://ex<ample.org/", "https://ex>ample.org/",
+		"https://256.0.0.1/", "https://127.1/", "https://0x7f000001/", "https://%65xample.org/",
+		"https://%FF.example/", "https://%C2%A0.example/", "https://\u200b/", "https://\uff1c.example/", "https://host:123:456/"} {
+		a := Achievement{CategoryCode: "10051", Description: "Доклад", Links: []string{link}}
+		if err := a.PrepareDraft(); !errors.Is(err, domainerrors.ErrInvalidEvidenceLink) {
+			t.Errorf("save %q: got %v", link, err)
+		}
+		if err := a.Validate(); !errors.Is(err, domainerrors.ErrInvalidEvidenceLink) {
+			t.Errorf("submit %q: got %v", link, err)
+		}
+	}
+}
+
+func TestPrepareIncompleteDraft(t *testing.T) {
+	for _, a := range []Achievement{{}, {CategoryCode: "1025"}, {CategoryCode: "1005", Description: "Описание"}} {
+		if err := a.PrepareDraft(); err != nil || a.Validate() == nil {
+			t.Errorf("incomplete draft %+v should save but not submit, got %v", a, err)
+		}
+	}
+	a := Achievement{CategoryCode: "7006.8"}
+	if !errors.Is(a.PrepareDraft(), domainerrors.ErrUnknownCategory) {
+		t.Fatal("accepted unsupported category")
 	}
 }

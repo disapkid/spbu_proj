@@ -1,18 +1,8 @@
-import { InvalidDraftError, type DraftRepository } from "../application/drafts.js";
-import { achievementCategories } from "../domain/achievement-category.js";
-import type { ApplicationDraft, DraftAchievement } from "../domain/application.js";
+import { InvalidDraftError, type LegacyDraft } from "../application/drafts.js";
+import type { AchievementCategory } from "../domain/achievement-category.js";
+import type { Achievement } from "../domain/application.js";
 
-function isAchievement(value: unknown): value is DraftAchievement {
-  return typeof value === "object" && value !== null &&
-    "description" in value && typeof value.description === "string" &&
-    "categoryCode" in value && achievementCategories.some(({ code }) => code === value.categoryCode);
-}
-
-function copyAchievement({ categoryCode, description }: DraftAchievement): DraftAchievement {
-  return { categoryCode, description };
-}
-
-function parseDraft(raw: string): ApplicationDraft {
+function parseDraft(raw: string, categories: readonly AchievementCategory[]): Achievement[] {
   let draft: unknown;
   try {
     draft = JSON.parse(raw);
@@ -20,39 +10,31 @@ function parseDraft(raw: string): ApplicationDraft {
     throw new InvalidDraftError("Сохранённый черновик повреждён.");
   }
   if (typeof draft !== "object" || draft === null || !("status" in draft) || draft.status !== "draft" ||
-      !("achievements" in draft) || !Array.isArray(draft.achievements) ||
-      !draft.achievements.length || !draft.achievements.every(isAchievement)) {
+      !("achievements" in draft) || !Array.isArray(draft.achievements) || !draft.achievements.length ||
+      !draft.achievements.every(item => typeof item?.description === "string" &&
+        categories.some(category => category.code === item.categoryCode))) {
     throw new InvalidDraftError("Неверный формат сохранённого черновика.");
   }
-  return { status: draft.status, achievements: draft.achievements.map(copyAchievement) };
+  return draft.achievements.map(({ categoryCode, description }) => ({ categoryCode, description, links: [], documents: [] }));
 }
 
-export function createLocalDraftRepository(
-  userId: string,
-  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">,
-): DraftRepository {
+// Only read drafts created before server-side storage became available.
+export function legacyDraft(userId: string, storage?: Pick<Storage, "getItem" | "removeItem">): LegacyDraft {
   const key = `spbu.draft.${userId}`;
+  let original: string | null = null;
   return {
-    load() {
-      let raw: string | null;
+    load(categories) {
       try {
-        raw = (storage ?? localStorage).getItem(key);
+        original = (storage ?? localStorage).getItem(key);
       } catch {
         throw new Error("Не удалось прочитать черновик из хранилища браузера.");
       }
-      return raw === null ? null : parseDraft(raw);
-    },
-    save(draft) {
-      const achievements = draft.achievements.map(copyAchievement);
-      try {
-        (storage ?? localStorage).setItem(key, JSON.stringify({ status: draft.status, achievements }));
-      } catch {
-        throw new Error("Не удалось сохранить черновик в браузере.");
-      }
+      return original === null ? null : parseDraft(original, categories);
     },
     remove() {
       try {
-        (storage ?? localStorage).removeItem(key);
+        const store = storage ?? localStorage;
+        if (original !== null && store.getItem(key) === original) store.removeItem(key);
       } catch {
         throw new Error("Не удалось удалить черновик из браузера.");
       }

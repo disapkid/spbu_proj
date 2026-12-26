@@ -411,9 +411,6 @@ html, body {
 .app-table tbody tr {
   border-bottom: 1px solid var(--line-row);
   transition: background 140ms ease;
-  opacity: 0;
-  transform: translateY(6px);
-  animation: rowIn 250ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .app-table tbody tr:last-child {
@@ -440,6 +437,10 @@ html, body {
   vertical-align: middle;
 }
 
+.app-table td:first-child {
+  min-width: 140px;
+}
+
 .cell-title {
   background: transparent;
   border: 0;
@@ -452,6 +453,7 @@ html, body {
 }
 
 .cell-muted {
+  overflow-wrap: anywhere;
   color: var(--ink-muted);
 }
 
@@ -488,17 +490,33 @@ html, body {
   color: var(--tag-progress-ink);
 }
 
+/* The inner box clips the content while its grid row grows to its natural height. */
+.disclosure-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+.disclosure-content[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.disclosure-content > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.disclosure-content > .field > * {
+  flex-shrink: 0;
+}
+
 /* Story Drawer (inline below table when a row is clicked) */
 .story-panel {
   margin-top: 20px;
   background: var(--bg-page);
   border: 1px solid var(--line-card);
   padding: 24px 28px;
-  display: none;
-}
-
-.story-panel.open {
-  display: block;
 }
 
 .story-title,
@@ -546,6 +564,22 @@ html, body {
 .close-btn:hover {
   border-color: var(--ink-black);
   color: var(--ink-black);
+}
+
+#edit-application {
+  margin-bottom: 20px;
+}
+
+#application-edit {
+  width: min(754px, calc(100% - 32px));
+}
+
+#edit-form {
+  min-width: 0;
+}
+
+.achievement-body > .form-error {
+  margin-bottom: 12px;
 }
 
 .story-timeline {
@@ -678,7 +712,7 @@ html, body {
 .draft-note,
 #draft-status,
 #category-feedback,
-.achievement details {
+.achievement-description {
   color: var(--ink-muted);
   font-size: 12px;
   line-height: 18px;
@@ -695,23 +729,46 @@ html, body {
 }
 
 .achievement {
-  border: 0;
+  border: 1px solid var(--line-field);
+  border-radius: var(--radius-field);
   min-width: 0;
 }
 
 .achievement + .achievement {
-  margin-top: 28px;
+  margin-top: 16px;
 }
 
-.achievement legend {
-  width: 100%;
-  border-top: 1px solid var(--line-card);
-  padding: 20px 0 10px;
-  font-size: 13px;
-  font-weight: 600;
+.achievement > .disclosure-heading,
+.achievement-body {
+  padding: 16px 20px;
 }
 
-.achievement-category,
+.achievement-number {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+
+.achievement-category {
+  grid-column: 1 / -1;
+  font: 13px/20px var(--font-sans);
+  color: var(--ink-dash);
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+
+.disclosure-heading[aria-expanded="false"] .achievement-category:not(.resizing) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.achievement > .disclosure-heading .achievement-category:empty {
+  display: none;
+}
+
 .category-option {
   display: flex;
   align-items: flex-start;
@@ -720,7 +777,7 @@ html, body {
   overflow-wrap: anywhere;
 }
 
-.achievement-category strong,
+.achievement-number strong,
 .category-option strong {
   min-width: 64px;
   text-align: center;
@@ -728,6 +785,10 @@ html, body {
   padding: 2px 6px;
   font-size: 12px;
   border-radius: var(--radius-field);
+}
+
+.achievement-number strong {
+  background: var(--bg-page);
 }
 
 .achievement-actions,
@@ -744,7 +805,7 @@ html, body {
 }
 
 .achievement-actions {
-  margin: 12px 0 10px;
+  margin-bottom: 10px;
 }
 
 .remove-actions {
@@ -797,7 +858,12 @@ html, body {
   border-radius: var(--radius-field);
 }
 
-.achievement summary {
+.disclosure-heading {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font: inherit;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -807,47 +873,102 @@ html, body {
   cursor: pointer;
 }
 
-.achievement-description > summary {
+.achievement > .disclosure-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  color: var(--ink-primary);
+  background: var(--bg-tile);
+  outline-offset: -3px;
+}
+
+.achievement-body {
+  border-top: 1px solid var(--line-field);
+}
+
+.achievement > .disclosure-heading:is(:hover, :focus-visible) strong {
+  background: var(--ink-black);
+  color: var(--bg-page);
+}
+
+.achievement-description > .disclosure-heading {
   padding: 8px 0;
   color: var(--ink-primary);
 }
 
-.description-toggle {
+.disclosure-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--ink-muted);
+  font-size: 12px;
   font-weight: 400;
 }
 
-.achievement-description[open] .expand-label,
-.achievement-description:not([open]) .collapse-label {
+.disclosure-heading[aria-expanded="true"] .expand-label,
+.disclosure-heading[aria-expanded="false"] .collapse-label {
   display: none;
 }
 
-.description-hint summary {
+.description-hint .disclosure-heading {
   padding: 10px 12px;
 }
 
-.achievement summary::-webkit-details-marker {
-  display: none;
-}
-
-.achievement summary:is(:hover, :focus-visible) .description-toggle,
-.description-hint summary:is(:hover, :focus-visible) {
+.disclosure-heading:is(:hover, :focus-visible) .disclosure-toggle,
+.description-hint .disclosure-heading:is(:hover, :focus-visible) {
   color: var(--ink-black);
 }
 
-.description-hint summary:is(:hover, :focus-visible) {
+.description-hint .disclosure-heading:is(:hover, :focus-visible) {
   background: var(--bg-canvas);
 }
 
-.achievement details[open] > summary svg {
+.disclosure-heading[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 
-.achievement details p {
+.description-hint p {
   padding: 0 12px 12px;
+}
+
+.achievement-evidence {
+  margin-top: 16px;
+}
+
+.achievement-evidence > button {
+  margin: 8px 0 16px;
+}
+
+.evidence-link {
+  display: flex;
+  gap: 12px;
+}
+
+.evidence-link input,
+.attachment-list .document-row {
+  min-width: 0;
+}
+
+.attachment-list .document-row {
+  flex: 1;
+  align-items: center;
+}
+
+.attachment-list .document-row .filter-chip {
+  transform: none;
+}
+
+#story-achievements {
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+
+#story-achievements p {
+  margin-block: 6px;
+  white-space: pre-wrap;
+}
+
+#story-achievements a {
+  color: var(--ink-primary);
 }
 
 #add-achievement {
@@ -855,11 +976,11 @@ html, body {
 }
 
 #add-achievement span,
-#view-form dialog .close-btn {
+.workspace dialog .close-btn {
   font-size: 20px;
 }
 
-#view-form dialog {
+.workspace dialog {
   position: fixed;
   inset: 0;
   flex-direction: column;
@@ -873,15 +994,15 @@ html, body {
   background: var(--bg-page);
 }
 
-#remove-achievement-dialog {
+.workspace .confirmation-dialog {
   max-width: 440px;
 }
 
-#view-form dialog[open] {
+.workspace dialog[open] {
   display: flex;
 }
 
-#view-form dialog::backdrop {
+.workspace dialog::backdrop {
   background: rgb(0 0 0 / 40%);
 }
 
@@ -980,18 +1101,8 @@ html, body {
   cursor: pointer;
 }
 
-.story-documents {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-row);
-}
-
-.story-documents h2,
 .story-documents ul {
   font-size: 13px;
-}
-
-.story-documents ul {
   padding-left: 20px;
 }
 
@@ -1294,10 +1405,7 @@ html, body {
 }
 
 @keyframes rowIn {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(8px); }
 }
 
 @keyframes fadeIn {
@@ -1305,81 +1413,63 @@ html, body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #view-form dialog:not([open]),
-  #view-form dialog:not([open])::backdrop {
-    opacity: 0;
-    transition: opacity 160ms ease-in, transform 160ms ease-in,
-      display 160ms allow-discrete, overlay 160ms allow-discrete;
+  .app-table tbody tr[data-id] {
+    animation: rowIn 340ms cubic-bezier(0.22, 0.75, 0.36, 1) backwards;
   }
 
-  #view-form dialog:not([open]) {
-    transform: translateY(6px) scale(0.985);
+  .applications-loading {
+    animation: fadeIn 160ms ease-out 120ms backwards;
   }
 
-  #view-form dialog[open] {
+  .workspace dialog[open] {
     transition: opacity 200ms ease-out, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  #view-form dialog[open]::backdrop {
+  .workspace dialog[open]::backdrop {
     transition: opacity 200ms ease-out;
   }
 
+  .workspace dialog[open][inert],
+  .workspace dialog[open][inert]::backdrop {
+    opacity: 0;
+    transition: opacity 160ms ease-in, transform 160ms ease-in;
+  }
+
+  .workspace dialog[open][inert] {
+    transform: translateY(6px) scale(0.985);
+  }
+
   @starting-style {
-    #view-form dialog[open] {
+    .workspace dialog[open] {
       opacity: 0;
       transform: translateY(10px) scale(0.985);
     }
 
-    #view-form dialog[open]::backdrop {
+    .workspace dialog[open]::backdrop {
       opacity: 0;
     }
   }
 
   .portal-auth:not([hidden]),
-  .view.active,
-  .story-panel.open {
+  .view.active {
     animation: fadeIn 200ms ease-out;
   }
 
-  @supports (transition-behavior: allow-discrete) {
-    .story-panel:not(.open) {
-      opacity: 0;
-      transform: translateY(4px);
-      transition: opacity 160ms ease-in, transform 160ms ease-in, display 160ms allow-discrete;
-    }
+  .disclosure-content {
+    transition: grid-template-rows 260ms cubic-bezier(0.22, 0.75, 0.36, 1), opacity 200ms ease-out;
   }
 
-  .achievement summary svg {
-    transition: transform 180ms ease-out;
+  .disclosure-content[inert] {
+    transition-duration: 200ms, 160ms;
+    transition-timing-function: ease-in-out;
   }
 
-  .description-hint[open] p {
-    animation: fadeIn 180ms ease-out;
-  }
-
-  @supports (interpolate-size: allow-keywords) and (transition-behavior: allow-discrete) {
-    .achievement details::details-content {
-      interpolate-size: allow-keywords;
-      block-size: 0;
-      opacity: 0;
-      overflow: clip;
-      transition: block-size 200ms ease-out, opacity 180ms ease-out, content-visibility 200ms allow-discrete;
-    }
-
-    .achievement details[open]::details-content {
-      block-size: auto;
-      opacity: 1;
-    }
+  .disclosure-heading svg {
+    transition: transform 200ms ease-in-out;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-table tbody tr {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
-
   .toast {
     transition: none;
   }
@@ -1424,22 +1514,36 @@ html, body {
 }
 
 @media (max-width: 480px) {
-  #view-form .form-bar,
-  #view-form .form-body,
+  .workspace .form-bar,
+  .workspace .form-body,
   .category-search,
   .category-option,
   .draft-actions {
     padding: 16px;
   }
-  .category-option,
-  .achievement-category {
+  .achievement > .disclosure-heading,
+  .achievement-body {
+    padding: 12px;
+  }
+  .achievement > .disclosure-heading .disclosure-toggle span {
+    display: none;
+  }
+  .category-option {
     flex-direction: column;
     gap: 6px;
   }
   .achievement-actions .pill,
   #add-achievement,
-  #save-draft {
+  #save-draft,
+  #submit-application,
+  #application-edit .draft-actions .pill {
     width: 100%;
+  }
+  .attachment-list .document-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: start;
   }
   #discard-draft {
     margin-left: 0;
@@ -1451,14 +1555,6 @@ html, body {
   .privacy-row {
     flex-wrap: wrap;
   }
-}
-
-#start-edit, #edit-application {
-  margin-top: 16px;
-}
-
-#edit-application[hidden] {
-  display: none;
 }
 
 .field-feedback {

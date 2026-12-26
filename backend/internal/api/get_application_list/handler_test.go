@@ -61,15 +61,12 @@ func TestHandlerStopsOnCanceledContext(t *testing.T) {
 func TestApplicationListBySession(t *testing.T) {
 	server, db, _ := apitest.NewServer(t, "../../../migrations")
 
-	contentType, body := apitest.ApplicationForm(t)
-	aliceApp := apitest.Decode[gen.Application](t, apitest.Send(t, server, "PUT", "/api/v1/applications?userId=alice", "alice-token", contentType, body, http.StatusOK))
-	contentType, body = apitest.ApplicationForm(t)
-	bobApp := apitest.Decode[gen.Application](t, apitest.Send(t, server, "PUT", "/api/v1/applications?userId=bob", "bob-token", contentType, body, http.StatusOK))
+	aliceApp := apitest.SubmitWithLink(t, server, "alice-token")
+	bobApp := apitest.SubmitWithLink(t, server, "bob-token")
 	// A previously submitted application remains visible after the author becomes an admin.
-	var adminAppID int64
-	if err := db.QueryRow(`INSERT INTO applications (user_id, title, description) VALUES ('admin', 'Previous', 'Summary') RETURNING id`).Scan(&adminAppID); err != nil {
-		t.Fatal(err)
-	}
+	apitest.ExecSQL(t, db, "UPDATE user_data SET role = 'teacher' WHERE user_id = 'admin'")
+	adminAppID := apitest.SubmitWithLink(t, server, "admin-token").ID
+	apitest.ExecSQL(t, db, "UPDATE user_data SET role = 'admin' WHERE user_id = 'admin'")
 
 	apitest.Send(t, server, "PATCH", fmt.Sprintf("/api/v1/admin/applications/%d/status", bobApp.ID),
 		"admin-token", "application/json", strings.NewReader(`{"status":"on_work"}`), http.StatusOK)
@@ -90,7 +87,7 @@ func TestApplicationListBySession(t *testing.T) {
 			t.Fatalf("unexpected department: %q", list[0].Department)
 		}
 	}
-	all := []gen.ApplicationNumber{gen.ApplicationNumber(adminAppID), bobApp.ID, aliceApp.ID}
+	all := []gen.ApplicationNumber{adminAppID, bobApp.ID, aliceApp.ID}
 	assertList("admin-token", "", "", all...)
 	assertList("admin-token", "", "on_work", bobApp.ID)
 	assertList("alice-token", "", "", aliceApp.ID)
@@ -99,5 +96,5 @@ func TestApplicationListBySession(t *testing.T) {
 	assertList("admin-token", "teacher", "", all...)
 	apitest.Send(t, server, "GET", "/api/v1/applications?userId=alice&filter=", "admin-token", "", nil, http.StatusForbidden)
 	apitest.ExecSQL(t, db, "UPDATE user_data SET role = ? WHERE user_id = ?", "teacher", "admin")
-	assertList("admin-token", "", "", gen.ApplicationNumber(adminAppID))
+	assertList("admin-token", "", "", adminAppID)
 }

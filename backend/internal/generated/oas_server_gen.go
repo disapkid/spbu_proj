@@ -14,18 +14,37 @@ type Handler interface {
 	//
 	// GET /auth/check-login
 	CheckLogin(ctx context.Context, params CheckLoginParams) (CheckLoginRes, error)
-	// DownloadApplicationDocument implements download_application_document operation.
+	// DeleteApplicationDraft implements delete_application_draft operation.
 	//
-	// Доступно автору заявки и администратору.
-	// Пользователь определяется по Bearer-токену.
+	// Удалить свой черновик вместе с подтверждениями.
 	//
-	// GET /applications/{applicationNumber}/documents/{documentId}
-	DownloadApplicationDocument(ctx context.Context, params DownloadApplicationDocumentParams) (DownloadApplicationDocumentRes, error)
+	// DELETE /application-draft
+	DeleteApplicationDraft(ctx context.Context, params DeleteApplicationDraftParams) (DeleteApplicationDraftRes, error)
+	// DownloadAchievementDocument implements download_achievement_document operation.
+	//
+	// Доступно только владельцу черновика. После подачи
+	// доступно также администратору.
+	//
+	// GET /achievement-documents/{documentId}
+	DownloadAchievementDocument(ctx context.Context, params DownloadAchievementDocumentParams) (DownloadAchievementDocumentRes, error)
+	// GetAchievementCategories implements get_achievement_categories operation.
+	//
+	// Найти категории достижений.
+	//
+	// GET /achievement-categories
+	GetAchievementCategories(ctx context.Context, params GetAchievementCategoriesParams) (GetAchievementCategoriesRes, error)
+	// GetApplicationDraft implements get_application_draft operation.
+	//
+	// Открыть личный черновик владельца сессии.
+	//
+	// GET /application-draft
+	GetApplicationDraft(ctx context.Context) (GetApplicationDraftRes, error)
 	// GetApplicationList implements get_application_list operation.
 	//
 	// Сервер определяет владельца сессии и актуальную роль
-	// по Bearer-токену. Администратор получает все заявки,
-	// остальные пользователи — свои.
+	// по Bearer-токену. Администратор получает все поданные
+	// заявки, остальные пользователи — свои поданные
+	// заявки. Черновики в список не входят.
 	//
 	// GET /applications
 	GetApplicationList(ctx context.Context, params GetApplicationListParams) (GetApplicationListRes, error)
@@ -51,26 +70,36 @@ type Handler interface {
 	//
 	// Доступно пользователю с ролью admin в профиле
 	// (идентификатор определяется по Bearer-токену). Статус
-	// заявки можно переводить только вперёд.
+	// поданной заявки можно переводить только вперёд. Для
+	// черновика возвращается 404.
 	//
 	// PATCH /admin/applications/{applicationNumber}/status
 	PatchAdminApplicationStatus(ctx context.Context, req *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (PatchAdminApplicationStatusRes, error)
-	// PatchApplication implements patch_application operation.
-	//
-	// В JSON передаются поля, которые нужно изменить.
-	// Пропущенные поля сохраняют прежние значения.
-	//
-	// PATCH /applications/{applicationNumber}
-	PatchApplication(ctx context.Context, req *ApplicationPatch, params PatchApplicationParams) (PatchApplicationRes, error)
 	// PutApplication implements put_application operation.
 	//
-	// Роль определяется сервером по профилю владельца
-	// Bearer-токена. Администратор получает 409 до разбора
-	// формы. Новой заявке сервер присваивает номер и статус
-	// submitted.
+	// Автор передаёт текущую revision, непустое личное
+	// название title и все достижения
+	// в исходном порядке с прежними категориями. Можно
+	// менять описания, ссылки и документы.
+	// Обязательные поля проверяются как при подаче.
+	// Пропущенные документы удаляются.
+	// Допустимы статусы submitted, on_work и rejected. Статус и дата
+	// подачи сохраняются.
 	//
-	// PUT /applications
-	PutApplication(ctx context.Context, req *ApplicationCreateMultipart, params PutApplicationParams) (PutApplicationRes, error)
+	// PUT /applications/{applicationNumber}
+	PutApplication(ctx context.Context, req *DraftFormMultipart, params PutApplicationParams) (PutApplicationRes, error)
+	// PutApplicationDraft implements put_application_draft operation.
+	//
+	// Можно сохранить черновик без названия и с
+	// незаполненными достижениями. Непустые ссылки и файлы
+	// проверяются при сохранении.
+	// Для изменения передайте последнюю полученную версию
+	// и все сохраняемые достижения.
+	// Пропущенные документы удаляются. Файлы передаются в
+	// порядке достижений.
+	//
+	// PUT /application-draft
+	PutApplicationDraft(ctx context.Context, req *DraftFormMultipart) (PutApplicationDraftRes, error)
 	// PutAvatar implements put_avatar operation.
 	//
 	// Установить или заменить аватар в личном кабинете.
@@ -84,6 +113,17 @@ type Handler interface {
 	//
 	// POST /auth/register
 	Register(ctx context.Context, req *RegisterRequest) (RegisterRes, error)
+	// SubmitApplicationDraft implements submit_application_draft operation.
+	//
+	// Обязательны непустое личное название и хотя бы одно
+	// достижение. У каждого обязательны категория, описание
+	// и хотя бы одно подтверждение (ссылка, РК в СЭД Дело или
+	// документ).
+	// У той же заявки статус меняется с draft на submitted и
+	// фиксируется дата подачи.
+	//
+	// POST /application-draft/submit
+	SubmitApplicationDraft(ctx context.Context, req *DraftSubmission) (SubmitApplicationDraftRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

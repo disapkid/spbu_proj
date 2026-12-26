@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	domainerrors "spbu_proj/internal/domain/errors"
@@ -9,13 +10,24 @@ import (
 
 type Application struct {
 	ID           int64
+	Revision     string
 	Title        string
-	Summary      string
+	AuthorName   string
 	Department   string
 	Status       Status
 	Date         time.Time
-	Documents    []Document
 	Achievements []Achievement
+}
+
+func NormalizeTitle(title string, required bool) (string, error) {
+	title = strings.TrimSpace(title)
+	if required && title == "" {
+		return "", domainerrors.ErrMissingTitle
+	}
+	if strings.ContainsAny(title, "\r\n\x00") {
+		return "", domainerrors.ErrInvalidTitle
+	}
+	return title, nil
 }
 
 func (a Application) ValidateAchievements() error {

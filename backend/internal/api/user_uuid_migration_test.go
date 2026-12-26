@@ -12,8 +12,8 @@ import (
 
 func TestUUIDMigrationPreservesUserReferences(t *testing.T) {
 	_, db, _ := apitest.NewServer(t, "../../migrations")
-	apitest.ExecSQL(t, db, `INSERT INTO applications (id, user_id, reviewer_id, title, description)
-		VALUES (1, 'alice', 'admin', 'Test', 'Summary')`)
+	apitest.ExecSQL(t, db, `INSERT INTO applications (id, user_id, reviewer_id, status, submitted_at)
+		VALUES (1, 'alice', 'admin', 'on_work', CURRENT_TIMESTAMP)`)
 	apitest.ExecSQL(t, db, `INSERT INTO avatars (user_id, object_key, original_name, size_bytes, content_type)
 		VALUES ('alice', 'avatars/test', 'photo.jpg', 10, 'image/jpeg')`)
 	stableID := uuid.NewString()

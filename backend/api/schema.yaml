@@ -86,11 +86,158 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
+  /achievement-categories:
+    get:
+      operationId: get_achievement_categories
+      summary: Найти категории достижений
+      parameters:
+        - name: q
+          in: query
+          description: Все слова должны встречаться в коде, названии или подсказке. Без запроса возвращается весь справочник.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Подходящие категории в порядке справочника.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AchievementCategory'
+        '400':
+          $ref: '#/components/responses/InvalidApplicationData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /application-draft:
+    get:
+      operationId: get_application_draft
+      summary: Открыть личный черновик владельца сессии
+      responses:
+        '200':
+          $ref: '#/components/responses/DraftResponse'
+        '204':
+          description: Сохранённого черновика нет.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/DraftConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      operationId: put_application_draft
+      summary: Создать или заменить личный черновик
+      description: |
+        Можно сохранить черновик без названия и с незаполненными достижениями. Непустые ссылки и файлы проверяются при сохранении.
+        Для изменения передайте последнюю полученную версию и все сохраняемые достижения.
+        Пропущенные документы удаляются. Файлы передаются в порядке достижений.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DraftForm'
+      responses:
+        '200':
+          $ref: '#/components/responses/DraftResponse'
+        '400':
+          $ref: '#/components/responses/InvalidApplicationData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/DraftConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: delete_application_draft
+      summary: Удалить свой черновик вместе с подтверждениями
+      parameters:
+        - name: revision
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '204':
+          description: Черновик удалён.
+        '400':
+          $ref: '#/components/responses/InvalidApplicationData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/DraftConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /application-draft/submit:
+    post:
+      operationId: submit_application_draft
+      summary: Подать сохранённую версию черновика
+      description: |
+        Обязательны непустое личное название и хотя бы одно достижение. У каждого обязательны категория, описание
+        и хотя бы одно подтверждение (ссылка, РК в СЭД Дело или документ).
+        У той же заявки статус меняется с draft на submitted и фиксируется дата подачи.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftSubmission'
+      responses:
+        '200':
+          description: Поданная заявка со всеми достижениями.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/InvalidApplicationData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/DraftConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /achievement-documents/{documentId}:
+    get:
+      operationId: download_achievement_document
+      summary: Скачать подтверждение достижения
+      description: Доступно только владельцу черновика. После подачи доступно также администратору.
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/DocumentId'
+      responses:
+        '200':
+          description: Содержимое файла для скачивания.
+          headers:
+            Content-Disposition:
+              required: true
+              schema: { type: string }
+            Cache-Control:
+              required: true
+              schema: { type: string }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '400':
+          $ref: '#/components/responses/InvalidApplicationData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Документ не найден или недоступен.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /applications:
     get:
       operationId: get_application_list
       summary: Получить список заявок
-      description: Сервер определяет владельца сессии и актуальную роль по Bearer-токену. Администратор получает все заявки, остальные пользователи — свои.
+      description: Сервер определяет владельца сессии и актуальную роль по Bearer-токену. Администратор получает все поданные заявки, остальные пользователи — свои поданные заявки. Черновики в список не входят.
       parameters:
         - name: userId
           in: query
@@ -143,21 +290,30 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
+  /applications/{applicationNumber}:
     put:
       operationId: put_application
-      summary: Создать заявку на премирование
-      description: Роль определяется сервером по профилю владельца Bearer-токена. Администратор получает 409 до разбора формы. Новой заявке сервер присваивает номер и статус submitted.
+      summary: Обновить свою поданную заявку до одобрения
+      description: |
+        Автор передаёт текущую revision, непустое личное название title и все достижения
+        в исходном порядке с прежними категориями. Можно менять описания, ссылки и документы.
+        Обязательные поля проверяются как при подаче. Пропущенные документы удаляются.
+        Допустимы статусы submitted, on_work и rejected. Статус и дата подачи сохраняются.
       parameters:
-        - $ref: '#/components/parameters/UserId'
+        - name: applicationNumber
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ApplicationNumber'
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/ApplicationCreate'
+              $ref: '#/components/schemas/DraftForm'
       responses:
         '200':
-          description: Созданная заявка.
+          description: Заявка с новой версией содержимого.
           content:
             application/json:
               schema:
@@ -167,102 +323,19 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/UserIdForbidden'
+          description: Администратор не может редактировать содержимое заявки.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Поданная заявка не найдена или принадлежит другому пользователю.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '409':
-          description: Администратор не может подать заявку.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /applications/{applicationNumber}:
-    parameters:
-      - $ref: '#/components/parameters/UserId'
-    patch:
-      operationId: patch_application
-      summary: Отредактировать свою заявку
-      description: В JSON передаются поля, которые нужно изменить. Пропущенные поля сохраняют прежние значения.
-      parameters:
-        - name: applicationNumber
-          in: path
-          required: true
-          description: Номер заявки из поля id.
-          schema:
-            $ref: '#/components/schemas/ApplicationNumber'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ApplicationPatch'
-            example:
-              summary: Уточнено описание работы.
-      responses:
-        '200':
-          description: Обновлённая заявка.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Application'
-        '400':
-          description: Некорректный номер заявки, данные для обновления либо отсутствующий или некорректный userId.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/UserIdForbidden'
-        '404':
-          description: Заявка с указанным номером отсутствует среди заявок пользователя.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          $ref: '#/components/responses/InternalError'
-  /applications/{applicationNumber}/documents/{documentId}:
-    get:
-      operationId: download_application_document
-      summary: Скачать вложение заявки
-      description: Доступно автору заявки и администратору. Пользователь определяется по Bearer-токену.
-      parameters:
-        - name: applicationNumber
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/ApplicationNumber'
-        - name: documentId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/DocumentId'
-      responses:
-        '200':
-          description: Содержимое файла для скачивания.
-          headers:
-            Content-Disposition:
-              required: true
-              schema: { type: string }
-              description: attachment с именем файла.
-            Cache-Control:
-              required: true
-              schema: { type: string }
-          content:
-            application/octet-stream:
-              schema: { type: string, format: binary }
-        '400':
-          description: Некорректный номер заявки или идентификатор файла.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          description: Файл отсутствует в хранилище, вложение не найдено в указанной заявке или заявка недоступна пользователю.
+          description: Заявка одобрена или версия содержимого устарела.
           content:
             application/json:
               schema:
@@ -273,7 +346,7 @@ paths:
     patch:
       operationId: patch_admin_application_status
       summary: Изменить статус заявки (администратор)
-      description: Доступно пользователю с ролью admin в профиле (идентификатор определяется по Bearer-токену). Статус заявки можно переводить только вперёд.
+      description: Доступно пользователю с ролью admin в профиле (идентификатор определяется по Bearer-токену). Статус поданной заявки можно переводить только вперёд. Для черновика возвращается 404.
       parameters:
         - name: applicationNumber
           in: path
@@ -317,7 +390,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: Недопустимый переход статуса заявки.
+          description: Недопустимый переход статуса заявки или версия содержимого устарела.
           content:
             application/json:
               schema:
@@ -471,8 +544,20 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    DraftResponse:
+      description: Текущее содержимое личного черновика и версия для следующей операции.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApplicationDraft'
+    DraftConflict:
+      description: Версия черновика устарела, черновик уже удалён или подан, либо пользователь является администратором.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     InvalidApplicationData:
-      description: Некорректные поля заявки, прикреплённые документы либо отсутствующий или некорректный userId.
+      description: Некорректные поля заявки или прикреплённые документы.
       content:
         application/json:
           schema:
@@ -550,62 +635,100 @@ components:
     ApplicationStatus:
       type: string
       enum: [approved, submitted, on_work, rejected]
-    ApplicationTitle:
-      type: string
-      minLength: 1
-      pattern: '\S'
-      description: Название заявки.
     NotificationEmail:
       type: string
       format: email
       description: Почта профиля для уведомлений о статусе заявок.
-    ApplicationSummary:
-      type: string
-      minLength: 1
-      pattern: '\S'
-      description: Краткое описание заявки.
-    ApplicationCreate:
+    AchievementCategory:
       type: object
-      required: [title, summary]
+      required: [code, name, descriptionHint]
       properties:
+        code: { type: string }
+        name: { type: string }
+        descriptionHint: { type: string }
+    Achievement:
+      type: object
+      required: [categoryCode, description, links, documents]
+      properties:
+        categoryCode: { type: string }
+        description: { type: string }
+        links:
+          type: array
+          description: Адреса HTTP(S) или РК в СЭД Дело (от трёх символов, только цифры, точки и дефисы, хотя бы одна цифра).
+          items: { type: string }
+        documents:
+          type: array
+          description: Идентификаторы для скачивания через /achievement-documents/{documentId}.
+          items:
+            $ref: '#/components/schemas/AchievementDocument'
+    ApplicationDraft:
+      type: object
+      required: [status, revision, title, achievements]
+      properties:
+        status: { type: string, enum: [draft] }
+        revision: { type: string, minLength: 1 }
         title:
-          $ref: '#/components/schemas/ApplicationTitle'
-        summary:
-          $ref: '#/components/schemas/ApplicationSummary'
+          type: string
+          description: Личное название автора. В черновике может быть пустым.
+        achievements:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Achievement'
+    DraftSubmission:
+      type: object
+      additionalProperties: false
+      required: [revision]
+      properties:
+        revision: { type: string, minLength: 1 }
+    DraftForm:
+      type: object
+      additionalProperties: false
+      required: [payload]
+      properties:
+        payload:
+          type: string
+          description: |
+            Строка JSON с полями revision (пустая строка при создании), title (личное название в одну строку,
+            необязательно для черновика, крайние пробелы удаляются) и achievements (непустой массив).
+            Для каждого достижения передайте categoryCode и description (строки), links (массив ссылок),
+            documentIds (массив идентификаторов сохраняемых файлов) и fileCount
+            (неотрицательное целое число новых файлов). Пустые ссылки игнорируются.
+            Для черновика берите идентификаторы из его последней версии, при создании передайте пустой массив.
+            При редактировании поданной заявки укажите идентификаторы из achievements[].documents[].id этой заявки.
+          example: '{"revision":"","title":"Осенний семестр","achievements":[{"categoryCode":"1005","description":"Публикация","links":["https://example.org"],"documentIds":[],"fileCount":1}]}'
         documents:
           type: array
           description: |
-            Подтверждающие документы в форматах PDF, PNG и JPEG.
-            Каждый файл передаётся отдельной частью формы с именем documents.
-            Размер файла должен быть больше 0 и не превышать 10 МиБ.
-            Суммарный размер файлов не должен превышать 25 МиБ.
-          items:
-            type: string
-            format: binary
-    ApplicationPatch:
-      type: object
-      minProperties: 1
-      additionalProperties: false
-      properties:
-        title:
-          $ref: '#/components/schemas/ApplicationTitle'
-        summary:
-          $ref: '#/components/schemas/ApplicationSummary'
+            Новые файлы по одному в каждой части documents. Допустимы PDF, JPG, JPEG, PNG, DOC и DOCX.
+            От одного байта до 10 МиБ на документ и не более 25 МиБ на всю заявку с сохранёнными файлами.
+          items: { type: string, format: binary }
     ApplicationStatusPatch:
       type: object
       additionalProperties: false
       required: [status]
       properties:
+        revision:
+          type: string
+          minLength: 1
+          description: Версия просмотренного содержимого для защиты от принятия решения по устаревшей заявке.
         status:
           $ref: '#/components/schemas/ApplicationStatus'
     Application:
       type: object
-      required: [id, title, department, status, date, summary, story, documents]
+      required: [id, revision, authorName, department, status, date, story, achievements]
       properties:
         id:
           $ref: '#/components/schemas/ApplicationNumber'
+        revision:
+          type: string
+          description: Версия содержимого заявки. Меняется при редактировании автором.
         title:
-          $ref: '#/components/schemas/ApplicationTitle'
+          type: string
+          description: Личное название, только в ответе автору. У старых заявок может быть пустым.
+        authorName:
+          type: string
+          description: Имя и фамилия автора из его профиля.
         department:
           type: string
           description: Текущая кафедра автора заявки из его профиля.
@@ -615,16 +738,15 @@ components:
           type: string
           format: date
           description: Дата подачи заявки.
-        summary:
-          $ref: '#/components/schemas/ApplicationSummary'
         story:
           type: array
           items:
             $ref: '#/components/schemas/ApplicationStoryStep'
-        documents:
+        achievements:
           type: array
+          minItems: 1
           items:
-            $ref: '#/components/schemas/ApplicationDocument'
+            $ref: '#/components/schemas/Achievement'
     ApplicationStoryStep:
       type: object
       required: [date, label, note, done]
@@ -644,7 +766,7 @@ components:
       type: integer
       format: int64
       minimum: 1
-    ApplicationDocument:
+    AchievementDocument:
       type: object
       required: [id, name, size]
       properties:

@@ -22,21 +22,49 @@ func (UnimplementedHandler) CheckLogin(ctx context.Context, params CheckLoginPar
 	return r, ht.ErrNotImplemented
 }
 
-// DownloadApplicationDocument implements download_application_document operation.
+// DeleteApplicationDraft implements delete_application_draft operation.
 //
-// Доступно автору заявки и администратору.
-// Пользователь определяется по Bearer-токену.
+// Удалить свой черновик вместе с подтверждениями.
 //
-// GET /applications/{applicationNumber}/documents/{documentId}
-func (UnimplementedHandler) DownloadApplicationDocument(ctx context.Context, params DownloadApplicationDocumentParams) (r DownloadApplicationDocumentRes, _ error) {
+// DELETE /application-draft
+func (UnimplementedHandler) DeleteApplicationDraft(ctx context.Context, params DeleteApplicationDraftParams) (r DeleteApplicationDraftRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DownloadAchievementDocument implements download_achievement_document operation.
+//
+// Доступно только владельцу черновика. После подачи
+// доступно также администратору.
+//
+// GET /achievement-documents/{documentId}
+func (UnimplementedHandler) DownloadAchievementDocument(ctx context.Context, params DownloadAchievementDocumentParams) (r DownloadAchievementDocumentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAchievementCategories implements get_achievement_categories operation.
+//
+// Найти категории достижений.
+//
+// GET /achievement-categories
+func (UnimplementedHandler) GetAchievementCategories(ctx context.Context, params GetAchievementCategoriesParams) (r GetAchievementCategoriesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetApplicationDraft implements get_application_draft operation.
+//
+// Открыть личный черновик владельца сессии.
+//
+// GET /application-draft
+func (UnimplementedHandler) GetApplicationDraft(ctx context.Context) (r GetApplicationDraftRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetApplicationList implements get_application_list operation.
 //
 // Сервер определяет владельца сессии и актуальную роль
-// по Bearer-токену. Администратор получает все заявки,
-// остальные пользователи — свои.
+// по Bearer-токену. Администратор получает все поданные
+// заявки, остальные пользователи — свои поданные
+// заявки. Черновики в список не входят.
 //
 // GET /applications
 func (UnimplementedHandler) GetApplicationList(ctx context.Context, params GetApplicationListParams) (r GetApplicationListRes, _ error) {
@@ -74,32 +102,42 @@ func (UnimplementedHandler) Login(ctx context.Context, req *LoginRequest) (r Log
 //
 // Доступно пользователю с ролью admin в профиле
 // (идентификатор определяется по Bearer-токену). Статус
-// заявки можно переводить только вперёд.
+// поданной заявки можно переводить только вперёд. Для
+// черновика возвращается 404.
 //
 // PATCH /admin/applications/{applicationNumber}/status
 func (UnimplementedHandler) PatchAdminApplicationStatus(ctx context.Context, req *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (r PatchAdminApplicationStatusRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// PatchApplication implements patch_application operation.
+// PutApplication implements put_application operation.
 //
-// В JSON передаются поля, которые нужно изменить.
-// Пропущенные поля сохраняют прежние значения.
+// Автор передаёт текущую revision, непустое личное
+// название title и все достижения
+// в исходном порядке с прежними категориями. Можно
+// менять описания, ссылки и документы.
+// Обязательные поля проверяются как при подаче.
+// Пропущенные документы удаляются.
+// Допустимы статусы submitted, on_work и rejected. Статус и дата
+// подачи сохраняются.
 //
-// PATCH /applications/{applicationNumber}
-func (UnimplementedHandler) PatchApplication(ctx context.Context, req *ApplicationPatch, params PatchApplicationParams) (r PatchApplicationRes, _ error) {
+// PUT /applications/{applicationNumber}
+func (UnimplementedHandler) PutApplication(ctx context.Context, req *DraftFormMultipart, params PutApplicationParams) (r PutApplicationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
-// PutApplication implements put_application operation.
+// PutApplicationDraft implements put_application_draft operation.
 //
-// Роль определяется сервером по профилю владельца
-// Bearer-токена. Администратор получает 409 до разбора
-// формы. Новой заявке сервер присваивает номер и статус
-// submitted.
+// Можно сохранить черновик без названия и с
+// незаполненными достижениями. Непустые ссылки и файлы
+// проверяются при сохранении.
+// Для изменения передайте последнюю полученную версию
+// и все сохраняемые достижения.
+// Пропущенные документы удаляются. Файлы передаются в
+// порядке достижений.
 //
-// PUT /applications
-func (UnimplementedHandler) PutApplication(ctx context.Context, req *ApplicationCreateMultipart, params PutApplicationParams) (r PutApplicationRes, _ error) {
+// PUT /application-draft
+func (UnimplementedHandler) PutApplicationDraft(ctx context.Context, req *DraftFormMultipart) (r PutApplicationDraftRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -119,5 +157,19 @@ func (UnimplementedHandler) PutAvatar(ctx context.Context, req *PutAvatarReq, pa
 //
 // POST /auth/register
 func (UnimplementedHandler) Register(ctx context.Context, req *RegisterRequest) (r RegisterRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SubmitApplicationDraft implements submit_application_draft operation.
+//
+// Обязательны непустое личное название и хотя бы одно
+// достижение. У каждого обязательны категория, описание
+// и хотя бы одно подтверждение (ссылка, РК в СЭД Дело или
+// документ).
+// У той же заявки статус меняется с draft на submitted и
+// фиксируется дата подачи.
+//
+// POST /application-draft/submit
+func (UnimplementedHandler) SubmitApplicationDraft(ctx context.Context, req *DraftSubmission) (r SubmitApplicationDraftRes, _ error) {
 	return r, ht.ErrNotImplemented
 }

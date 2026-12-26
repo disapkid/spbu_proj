@@ -7,14 +7,18 @@ type OperationName = string
 
 const (
 	CheckLoginOperation                  OperationName = "CheckLogin"
-	DownloadApplicationDocumentOperation OperationName = "DownloadApplicationDocument"
+	DeleteApplicationDraftOperation      OperationName = "DeleteApplicationDraft"
+	DownloadAchievementDocumentOperation OperationName = "DownloadAchievementDocument"
+	GetAchievementCategoriesOperation    OperationName = "GetAchievementCategories"
+	GetApplicationDraftOperation         OperationName = "GetApplicationDraft"
 	GetApplicationListOperation          OperationName = "GetApplicationList"
 	GetAvatarOperation                   OperationName = "GetAvatar"
 	GetPersonalDataOperation             OperationName = "GetPersonalData"
 	LoginOperation                       OperationName = "Login"
 	PatchAdminApplicationStatusOperation OperationName = "PatchAdminApplicationStatus"
-	PatchApplicationOperation            OperationName = "PatchApplication"
 	PutApplicationOperation              OperationName = "PutApplication"
+	PutApplicationDraftOperation         OperationName = "PutApplicationDraft"
 	PutAvatarOperation                   OperationName = "PutAvatar"
 	RegisterOperation                    OperationName = "Register"
+	SubmitApplicationDraftOperation      OperationName = "SubmitApplicationDraft"
 )

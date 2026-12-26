@@ -1,7 +1,6 @@
 package apitest
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -10,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,16 +24,20 @@ import (
 	"spbu_proj/internal/repository"
 	"spbu_proj/internal/usecase/authenticate"
 	checklogin "spbu_proj/internal/usecase/check_login"
-	download "spbu_proj/internal/usecase/download_application_document"
+	deletedraft "spbu_proj/internal/usecase/delete_application_draft"
+	downloadevidence "spbu_proj/internal/usecase/download_achievement_document"
+	categories "spbu_proj/internal/usecase/get_achievement_categories"
+	getdraft "spbu_proj/internal/usecase/get_application_draft"
 	listapplications "spbu_proj/internal/usecase/get_application_list"
 	getavatar "spbu_proj/internal/usecase/get_avatar"
 	getprofile "spbu_proj/internal/usecase/get_personal_data"
 	"spbu_proj/internal/usecase/login"
 	patchstatus "spbu_proj/internal/usecase/patch_admin_application_status"
-	patchapplication "spbu_proj/internal/usecase/patch_application"
 	putapplication "spbu_proj/internal/usecase/put_application"
+	putdraft "spbu_proj/internal/usecase/put_application_draft"
 	putavatar "spbu_proj/internal/usecase/put_avatar"
 	"spbu_proj/internal/usecase/register"
+	submitdraft "spbu_proj/internal/usecase/submit_application_draft"
 )
 
 func NewServer(t *testing.T, migrationsDir string) (http.Handler, *sql.DB, Objects) {
@@ -52,6 +54,8 @@ func NewServer(t *testing.T, migrationsDir string) (http.Handler, *sql.DB, Objec
 		"20261210110000_add_user_session.sql",
 		"20261210200000_add_rejected_status.sql",
 		"20261211110000_user_ids_uuid.sql",
+		"20261226120000_achievement_drafts.sql",
+		"20261226175700_application_titles.sql",
 	} {
 		migration, err := os.ReadFile(filepath.Join(migrationsDir, filename))
 		if err != nil {
@@ -81,18 +85,22 @@ func NewServer(t *testing.T, migrationsDir string) (http.Handler, *sql.DB, Objec
 	t.Cleanup(func() { _ = repo.Close() })
 	objects := make(Objects)
 	server, err := api.NewServer(api.UseCases{
-		Register:                register.New(repo),
-		CheckLogin:              checklogin.New(repo),
-		Login:                   login.New(repo),
-		Authenticate:            authenticate.New(repo),
-		ListApplications:        listapplications.New(repo),
-		ReadProfile:             getprofile.New(repo),
-		DownloadDocument:        download.New(repo, objects),
-		GetAvatar:               getavatar.New(repo, objects),
-		PutAvatar:               putavatar.New(repo, objects),
-		CreateApplication:       putapplication.New(repo, objects),
-		EditApplication:         patchapplication.New(repo),
-		ChangeApplicationStatus: patchstatus.New(repo),
+		DownloadAchievementDocument: downloadevidence.New(repo, objects),
+		SubmitApplicationDraft:      submitdraft.New(repo),
+		DeleteApplicationDraft:      deletedraft.New(repo, objects),
+		PutApplication:              putapplication.New(repo, objects),
+		PutApplicationDraft:         putdraft.New(repo, objects),
+		GetApplicationDraft:         getdraft.New(repo),
+		GetAchievementCategories:    categories.New(),
+		Register:                    register.New(repo),
+		CheckLogin:                  checklogin.New(repo),
+		Login:                       login.New(repo),
+		Authenticate:                authenticate.New(repo),
+		ListApplications:            listapplications.New(repo),
+		ReadProfile:                 getprofile.New(repo),
+		GetAvatar:                   getavatar.New(repo, objects),
+		PutAvatar:                   putavatar.New(repo, objects),
+		ChangeApplicationStatus:     patchstatus.New(repo),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -140,30 +148,6 @@ func Decode[T any](t *testing.T, response *httptest.ResponseRecorder) T {
 		t.Fatalf("decode response %s: %v", response.Body, err)
 	}
 	return result
-}
-
-func ApplicationForm(t *testing.T, files ...string) (string, io.Reader) {
-	t.Helper()
-	body := new(bytes.Buffer)
-	writer := multipart.NewWriter(body)
-	for name, value := range map[string]string{"title": " Заявка ", "summary": "Описание"} {
-		if err := writer.WriteField(name, value); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for i, content := range files {
-		part, err := writer.CreateFormFile("documents", fmt.Sprintf("doc-%d", i))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := io.WriteString(part, content); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return writer.FormDataContentType(), body
 }
 
 type Objects map[string]struct{ Content, ContentType string }

@@ -10,34 +10,40 @@ import (
 )
 
 const (
-	applicationStatusQuery = `SELECT status FROM applications WHERE id = ?`
+	applicationStatusQuery = `SELECT status, content_revision FROM applications WHERE id = ? AND status <> 'draft'`
 
 	updateApplicationStatusQuery = `
 	UPDATE applications
 	SET status = ?, reviewer_id = ?
-	WHERE id = ? AND status = ?`
+	WHERE id = ? AND status = ? AND content_revision = ?`
 )
 
-func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, status application.Status) (application.Application, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return application.Application{}, err
-	}
-	defer tx.Rollback()
-
+func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, status application.Status, revision string) (application.Application, error) {
+	// A deferred SQLite transaction cannot always upgrade a read lock while
+	// the author is writing. Read first, then recheck both values in UPDATE.
 	var current application.Status
-	err = tx.QueryRowContext(ctx, applicationStatusQuery, id).Scan(&current)
+	var currentRevision string
+	err := s.db.QueryRowContext(ctx, applicationStatusQuery, id).Scan(&current, &currentRevision)
 	if errors.Is(err, sql.ErrNoRows) {
 		return application.Application{}, domainerrors.ErrApplicationNotFound
 	}
 	if err != nil {
 		return application.Application{}, err
 	}
+	if revision != "" && revision != currentRevision {
+		return application.Application{}, domainerrors.ErrApplicationConflict
+	}
 	if !current.CanTransitionTo(status) {
 		return application.Application{}, domainerrors.ErrInvalidStatusTransition
 	}
 
-	result, err := tx.ExecContext(ctx, updateApplicationStatusQuery, status, reviewerID, id, current)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return application.Application{}, err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.ExecContext(ctx, updateApplicationStatusQuery, status, reviewerID, id, current, currentRevision)
 	if err != nil {
 		return application.Application{}, err
 	}
@@ -46,7 +52,7 @@ func (s *SQLite) UpdateStatus(ctx context.Context, reviewerID string, id int64, 
 		return application.Application{}, err
 	}
 	if updated == 0 {
-		return application.Application{}, domainerrors.ErrInvalidStatusTransition
+		return application.Application{}, domainerrors.ErrApplicationConflict
 	}
 	return readByIDAndCommit(ctx, tx, id)
 }

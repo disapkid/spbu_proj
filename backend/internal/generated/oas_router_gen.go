@@ -40,7 +40,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	args := [2]string{}
+	args := [1]string{}
 
 	// Static code generated router with unwrapped path search.
 	switch {
@@ -73,6 +73,71 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				switch elem[0] {
+				case 'c': // Prefix: "chievement-"
+
+					if l := len("chievement-"); len(elem) >= l && elem[0:l] == "chievement-" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						break
+					}
+					switch elem[0] {
+					case 'c': // Prefix: "categories"
+
+						if l := len("categories"); len(elem) >= l && elem[0:l] == "categories" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleGetAchievementCategoriesRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+					case 'd': // Prefix: "documents/"
+
+						if l := len("documents/"); len(elem) >= l && elem[0:l] == "documents/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						// Param: "documentId"
+						// Leaf parameter, slashes are prohibited
+						idx := strings.IndexByte(elem, '/')
+						if idx >= 0 {
+							break
+						}
+						args[0] = elem
+						elem = ""
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch r.Method {
+							case "GET":
+								s.handleDownloadAchievementDocumentRequest([1]string{
+									args[0],
+								}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+
+					}
+
 				case 'd': // Prefix: "dmin/applications/"
 
 					if l := len("dmin/applications/"); len(elem) >= l && elem[0:l] == "dmin/applications/" {
@@ -118,84 +183,108 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 					}
 
-				case 'p': // Prefix: "pplications"
+				case 'p': // Prefix: "pplication"
 
-					if l := len("pplications"); len(elem) >= l && elem[0:l] == "pplications" {
+					if l := len("pplication"); len(elem) >= l && elem[0:l] == "pplication" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
 					if len(elem) == 0 {
-						switch r.Method {
-						case "GET":
-							s.handleGetApplicationListRequest([0]string{}, elemIsEscaped, w, r)
-						case "PUT":
-							s.handlePutApplicationRequest([0]string{}, elemIsEscaped, w, r)
-						default:
-							s.notAllowed(w, r, "GET,PUT")
-						}
-
-						return
+						break
 					}
 					switch elem[0] {
-					case '/': // Prefix: "/"
+					case '-': // Prefix: "-draft"
 
-						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+						if l := len("-draft"); len(elem) >= l && elem[0:l] == "-draft" {
 							elem = elem[l:]
 						} else {
 							break
 						}
 
-						// Param: "applicationNumber"
-						// Match until "/"
-						idx := strings.IndexByte(elem, '/')
-						if idx < 0 {
-							idx = len(elem)
-						}
-						args[0] = elem[:idx]
-						elem = elem[idx:]
-
 						if len(elem) == 0 {
 							switch r.Method {
-							case "PATCH":
-								s.handlePatchApplicationRequest([1]string{
-									args[0],
-								}, elemIsEscaped, w, r)
+							case "DELETE":
+								s.handleDeleteApplicationDraftRequest([0]string{}, elemIsEscaped, w, r)
+							case "GET":
+								s.handleGetApplicationDraftRequest([0]string{}, elemIsEscaped, w, r)
+							case "PUT":
+								s.handlePutApplicationDraftRequest([0]string{}, elemIsEscaped, w, r)
 							default:
-								s.notAllowed(w, r, "PATCH")
+								s.notAllowed(w, r, "DELETE,GET,PUT")
 							}
 
 							return
 						}
 						switch elem[0] {
-						case '/': // Prefix: "/documents/"
+						case '/': // Prefix: "/submit"
 
-							if l := len("/documents/"); len(elem) >= l && elem[0:l] == "/documents/" {
+							if l := len("/submit"); len(elem) >= l && elem[0:l] == "/submit" {
 								elem = elem[l:]
 							} else {
 								break
 							}
 
-							// Param: "documentId"
+							if len(elem) == 0 {
+								// Leaf node.
+								switch r.Method {
+								case "POST":
+									s.handleSubmitApplicationDraftRequest([0]string{}, elemIsEscaped, w, r)
+								default:
+									s.notAllowed(w, r, "POST")
+								}
+
+								return
+							}
+
+						}
+
+					case 's': // Prefix: "s"
+
+						if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch r.Method {
+							case "GET":
+								s.handleGetApplicationListRequest([0]string{}, elemIsEscaped, w, r)
+							default:
+								s.notAllowed(w, r, "GET")
+							}
+
+							return
+						}
+						switch elem[0] {
+						case '/': // Prefix: "/"
+
+							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							// Param: "applicationNumber"
 							// Leaf parameter, slashes are prohibited
 							idx := strings.IndexByte(elem, '/')
 							if idx >= 0 {
 								break
 							}
-							args[1] = elem
+							args[0] = elem
 							elem = ""
 
 							if len(elem) == 0 {
 								// Leaf node.
 								switch r.Method {
-								case "GET":
-									s.handleDownloadApplicationDocumentRequest([2]string{
+								case "PUT":
+									s.handlePutApplicationRequest([1]string{
 										args[0],
-										args[1],
 									}, elemIsEscaped, w, r)
 								default:
-									s.notAllowed(w, r, "GET")
+									s.notAllowed(w, r, "PUT")
 								}
 
 								return
@@ -339,7 +428,7 @@ type Route struct {
 	operationGroup string
 	pathPattern    string
 	count          int
-	args           [2]string
+	args           [1]string
 }
 
 // Name returns ogen operation name.
@@ -436,6 +525,79 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					break
 				}
 				switch elem[0] {
+				case 'c': // Prefix: "chievement-"
+
+					if l := len("chievement-"); len(elem) >= l && elem[0:l] == "chievement-" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						break
+					}
+					switch elem[0] {
+					case 'c': // Prefix: "categories"
+
+						if l := len("categories"); len(elem) >= l && elem[0:l] == "categories" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch method {
+							case "GET":
+								r.name = GetAchievementCategoriesOperation
+								r.summary = "Найти категории достижений"
+								r.operationID = "get_achievement_categories"
+								r.operationGroup = ""
+								r.pathPattern = "/achievement-categories"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+
+					case 'd': // Prefix: "documents/"
+
+						if l := len("documents/"); len(elem) >= l && elem[0:l] == "documents/" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						// Param: "documentId"
+						// Leaf parameter, slashes are prohibited
+						idx := strings.IndexByte(elem, '/')
+						if idx >= 0 {
+							break
+						}
+						args[0] = elem
+						elem = ""
+
+						if len(elem) == 0 {
+							// Leaf node.
+							switch method {
+							case "GET":
+								r.name = DownloadAchievementDocumentOperation
+								r.summary = "Скачать подтверждение достижения"
+								r.operationID = "download_achievement_document"
+								r.operationGroup = ""
+								r.pathPattern = "/achievement-documents/{documentId}"
+								r.args = args
+								r.count = 1
+								return r, true
+							default:
+								return
+							}
+						}
+
+					}
+
 				case 'd': // Prefix: "dmin/applications/"
 
 					if l := len("dmin/applications/"); len(elem) >= l && elem[0:l] == "dmin/applications/" {
@@ -484,100 +646,139 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 
 					}
 
-				case 'p': // Prefix: "pplications"
+				case 'p': // Prefix: "pplication"
 
-					if l := len("pplications"); len(elem) >= l && elem[0:l] == "pplications" {
+					if l := len("pplication"); len(elem) >= l && elem[0:l] == "pplication" {
 						elem = elem[l:]
 					} else {
 						break
 					}
 
 					if len(elem) == 0 {
-						switch method {
-						case "GET":
-							r.name = GetApplicationListOperation
-							r.summary = "Получить список заявок"
-							r.operationID = "get_application_list"
-							r.operationGroup = ""
-							r.pathPattern = "/applications"
-							r.args = args
-							r.count = 0
-							return r, true
-						case "PUT":
-							r.name = PutApplicationOperation
-							r.summary = "Создать заявку на премирование"
-							r.operationID = "put_application"
-							r.operationGroup = ""
-							r.pathPattern = "/applications"
-							r.args = args
-							r.count = 0
-							return r, true
-						default:
-							return
-						}
+						break
 					}
 					switch elem[0] {
-					case '/': // Prefix: "/"
+					case '-': // Prefix: "-draft"
 
-						if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+						if l := len("-draft"); len(elem) >= l && elem[0:l] == "-draft" {
 							elem = elem[l:]
 						} else {
 							break
 						}
 
-						// Param: "applicationNumber"
-						// Match until "/"
-						idx := strings.IndexByte(elem, '/')
-						if idx < 0 {
-							idx = len(elem)
-						}
-						args[0] = elem[:idx]
-						elem = elem[idx:]
-
 						if len(elem) == 0 {
 							switch method {
-							case "PATCH":
-								r.name = PatchApplicationOperation
-								r.summary = "Отредактировать свою заявку"
-								r.operationID = "patch_application"
+							case "DELETE":
+								r.name = DeleteApplicationDraftOperation
+								r.summary = "Удалить свой черновик вместе с подтверждениями"
+								r.operationID = "delete_application_draft"
 								r.operationGroup = ""
-								r.pathPattern = "/applications/{applicationNumber}"
+								r.pathPattern = "/application-draft"
 								r.args = args
-								r.count = 1
+								r.count = 0
+								return r, true
+							case "GET":
+								r.name = GetApplicationDraftOperation
+								r.summary = "Открыть личный черновик владельца сессии"
+								r.operationID = "get_application_draft"
+								r.operationGroup = ""
+								r.pathPattern = "/application-draft"
+								r.args = args
+								r.count = 0
+								return r, true
+							case "PUT":
+								r.name = PutApplicationDraftOperation
+								r.summary = "Создать или заменить личный черновик"
+								r.operationID = "put_application_draft"
+								r.operationGroup = ""
+								r.pathPattern = "/application-draft"
+								r.args = args
+								r.count = 0
 								return r, true
 							default:
 								return
 							}
 						}
 						switch elem[0] {
-						case '/': // Prefix: "/documents/"
+						case '/': // Prefix: "/submit"
 
-							if l := len("/documents/"); len(elem) >= l && elem[0:l] == "/documents/" {
+							if l := len("/submit"); len(elem) >= l && elem[0:l] == "/submit" {
 								elem = elem[l:]
 							} else {
 								break
 							}
 
-							// Param: "documentId"
+							if len(elem) == 0 {
+								// Leaf node.
+								switch method {
+								case "POST":
+									r.name = SubmitApplicationDraftOperation
+									r.summary = "Подать сохранённую версию черновика"
+									r.operationID = "submit_application_draft"
+									r.operationGroup = ""
+									r.pathPattern = "/application-draft/submit"
+									r.args = args
+									r.count = 0
+									return r, true
+								default:
+									return
+								}
+							}
+
+						}
+
+					case 's': // Prefix: "s"
+
+						if l := len("s"); len(elem) >= l && elem[0:l] == "s" {
+							elem = elem[l:]
+						} else {
+							break
+						}
+
+						if len(elem) == 0 {
+							switch method {
+							case "GET":
+								r.name = GetApplicationListOperation
+								r.summary = "Получить список заявок"
+								r.operationID = "get_application_list"
+								r.operationGroup = ""
+								r.pathPattern = "/applications"
+								r.args = args
+								r.count = 0
+								return r, true
+							default:
+								return
+							}
+						}
+						switch elem[0] {
+						case '/': // Prefix: "/"
+
+							if l := len("/"); len(elem) >= l && elem[0:l] == "/" {
+								elem = elem[l:]
+							} else {
+								break
+							}
+
+							// Param: "applicationNumber"
 							// Leaf parameter, slashes are prohibited
 							idx := strings.IndexByte(elem, '/')
 							if idx >= 0 {
 								break
 							}
-							args[1] = elem
+							args[0] = elem
 							elem = ""
 
 							if len(elem) == 0 {
 								// Leaf node.
 								switch method {
-								case "GET":
-									r.name = DownloadApplicationDocumentOperation
-									r.summary = "Скачать вложение заявки"
-									r.operationID = "download_application_document"
+								case "PUT":
+									r.name = PutApplicationOperation
+									r.summary = "Обновить свою поданную заявку до одобрения"
+									r.operationID = "put_application"
 									r.operationGroup = ""
-									r.pathPattern = "/applications/{applicationNumber}/documents/{documentId}"
+									r.pathPattern = "/applications/{applicationNumber}"
 									r.args = args
-									r.count = 2
+									r.count = 1
 									return r, true
 								default:
 									return

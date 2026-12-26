@@ -34,18 +34,37 @@ type Invoker interface {
 	//
 	// GET /auth/check-login
 	CheckLogin(ctx context.Context, params CheckLoginParams) (CheckLoginRes, error)
-	// DownloadApplicationDocument invokes download_application_document operation.
+	// DeleteApplicationDraft invokes delete_application_draft operation.
 	//
-	// Доступно автору заявки и администратору.
-	// Пользователь определяется по Bearer-токену.
+	// Удалить свой черновик вместе с подтверждениями.
 	//
-	// GET /applications/{applicationNumber}/documents/{documentId}
-	DownloadApplicationDocument(ctx context.Context, params DownloadApplicationDocumentParams) (DownloadApplicationDocumentRes, error)
+	// DELETE /application-draft
+	DeleteApplicationDraft(ctx context.Context, params DeleteApplicationDraftParams) (DeleteApplicationDraftRes, error)
+	// DownloadAchievementDocument invokes download_achievement_document operation.
+	//
+	// Доступно только владельцу черновика. После подачи
+	// доступно также администратору.
+	//
+	// GET /achievement-documents/{documentId}
+	DownloadAchievementDocument(ctx context.Context, params DownloadAchievementDocumentParams) (DownloadAchievementDocumentRes, error)
+	// GetAchievementCategories invokes get_achievement_categories operation.
+	//
+	// Найти категории достижений.
+	//
+	// GET /achievement-categories
+	GetAchievementCategories(ctx context.Context, params GetAchievementCategoriesParams) (GetAchievementCategoriesRes, error)
+	// GetApplicationDraft invokes get_application_draft operation.
+	//
+	// Открыть личный черновик владельца сессии.
+	//
+	// GET /application-draft
+	GetApplicationDraft(ctx context.Context) (GetApplicationDraftRes, error)
 	// GetApplicationList invokes get_application_list operation.
 	//
 	// Сервер определяет владельца сессии и актуальную роль
-	// по Bearer-токену. Администратор получает все заявки,
-	// остальные пользователи — свои.
+	// по Bearer-токену. Администратор получает все поданные
+	// заявки, остальные пользователи — свои поданные
+	// заявки. Черновики в список не входят.
 	//
 	// GET /applications
 	GetApplicationList(ctx context.Context, params GetApplicationListParams) (GetApplicationListRes, error)
@@ -71,26 +90,36 @@ type Invoker interface {
 	//
 	// Доступно пользователю с ролью admin в профиле
 	// (идентификатор определяется по Bearer-токену). Статус
-	// заявки можно переводить только вперёд.
+	// поданной заявки можно переводить только вперёд. Для
+	// черновика возвращается 404.
 	//
 	// PATCH /admin/applications/{applicationNumber}/status
 	PatchAdminApplicationStatus(ctx context.Context, request *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (PatchAdminApplicationStatusRes, error)
-	// PatchApplication invokes patch_application operation.
-	//
-	// В JSON передаются поля, которые нужно изменить.
-	// Пропущенные поля сохраняют прежние значения.
-	//
-	// PATCH /applications/{applicationNumber}
-	PatchApplication(ctx context.Context, request *ApplicationPatch, params PatchApplicationParams) (PatchApplicationRes, error)
 	// PutApplication invokes put_application operation.
 	//
-	// Роль определяется сервером по профилю владельца
-	// Bearer-токена. Администратор получает 409 до разбора
-	// формы. Новой заявке сервер присваивает номер и статус
-	// submitted.
+	// Автор передаёт текущую revision, непустое личное
+	// название title и все достижения
+	// в исходном порядке с прежними категориями. Можно
+	// менять описания, ссылки и документы.
+	// Обязательные поля проверяются как при подаче.
+	// Пропущенные документы удаляются.
+	// Допустимы статусы submitted, on_work и rejected. Статус и дата
+	// подачи сохраняются.
 	//
-	// PUT /applications
-	PutApplication(ctx context.Context, request *ApplicationCreateMultipart, params PutApplicationParams) (PutApplicationRes, error)
+	// PUT /applications/{applicationNumber}
+	PutApplication(ctx context.Context, request *DraftFormMultipart, params PutApplicationParams) (PutApplicationRes, error)
+	// PutApplicationDraft invokes put_application_draft operation.
+	//
+	// Можно сохранить черновик без названия и с
+	// незаполненными достижениями. Непустые ссылки и файлы
+	// проверяются при сохранении.
+	// Для изменения передайте последнюю полученную версию
+	// и все сохраняемые достижения.
+	// Пропущенные документы удаляются. Файлы передаются в
+	// порядке достижений.
+	//
+	// PUT /application-draft
+	PutApplicationDraft(ctx context.Context, request *DraftFormMultipart) (PutApplicationDraftRes, error)
 	// PutAvatar invokes put_avatar operation.
 	//
 	// Установить или заменить аватар в личном кабинете.
@@ -104,6 +133,17 @@ type Invoker interface {
 	//
 	// POST /auth/register
 	Register(ctx context.Context, request *RegisterRequest) (RegisterRes, error)
+	// SubmitApplicationDraft invokes submit_application_draft operation.
+	//
+	// Обязательны непустое личное название и хотя бы одно
+	// достижение. У каждого обязательны категория, описание
+	// и хотя бы одно подтверждение (ссылка, РК в СЭД Дело или
+	// документ).
+	// У той же заявки статус меняется с draft на submitted и
+	// фиксируется дата подачи.
+	//
+	// POST /application-draft/submit
+	SubmitApplicationDraft(ctx context.Context, request *DraftSubmission) (SubmitApplicationDraftRes, error)
 }
 
 // Client implements OAS client.
@@ -245,22 +285,21 @@ func (c *Client) sendCheckLogin(ctx context.Context, params CheckLoginParams) (r
 	return result, nil
 }
 
-// DownloadApplicationDocument invokes download_application_document operation.
+// DeleteApplicationDraft invokes delete_application_draft operation.
 //
-// Доступно автору заявки и администратору.
-// Пользователь определяется по Bearer-токену.
+// Удалить свой черновик вместе с подтверждениями.
 //
-// GET /applications/{applicationNumber}/documents/{documentId}
-func (c *Client) DownloadApplicationDocument(ctx context.Context, params DownloadApplicationDocumentParams) (DownloadApplicationDocumentRes, error) {
-	res, err := c.sendDownloadApplicationDocument(ctx, params)
+// DELETE /application-draft
+func (c *Client) DeleteApplicationDraft(ctx context.Context, params DeleteApplicationDraftParams) (DeleteApplicationDraftRes, error) {
+	res, err := c.sendDeleteApplicationDraft(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendDownloadApplicationDocument(ctx context.Context, params DownloadApplicationDocumentParams) (res DownloadApplicationDocumentRes, err error) {
+func (c *Client) sendDeleteApplicationDraft(ctx context.Context, params DeleteApplicationDraftParams) (res DeleteApplicationDraftRes, err error) {
 	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("download_application_document"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/applications/{applicationNumber}/documents/{documentId}"),
+		otelogen.OperationID("delete_application_draft"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/application-draft"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
 
@@ -276,7 +315,7 @@ func (c *Client) sendDownloadApplicationDocument(ctx context.Context, params Dow
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
 	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, DownloadApplicationDocumentOperation,
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteApplicationDraftOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
@@ -293,55 +332,30 @@ func (c *Client) sendDownloadApplicationDocument(ctx context.Context, params Dow
 
 	stage = "BuildURL"
 	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [4]string
-	pathParts[0] = "/applications/"
-	{
-		// Encode "applicationNumber" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "applicationNumber",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := int64(params.ApplicationNumber); true {
-				return e.EncodeValue(conv.Int64ToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/documents/"
-	{
-		// Encode "documentId" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "documentId",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := int64(params.DocumentId); true {
-				return e.EncodeValue(conv.Int64ToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
+	var pathParts [1]string
+	pathParts[0] = "/application-draft"
 	uri.AddPathParts(u, pathParts[:]...)
 
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "revision" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "revision",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.Revision))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
 	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
+	r, err := ht.NewRequest(ctx, "DELETE", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
 	}
@@ -351,7 +365,7 @@ func (c *Client) sendDownloadApplicationDocument(ctx context.Context, params Dow
 		var satisfied bitset
 		{
 			stage = "Security:BearerAuth"
-			switch err := c.securityBearerAuth(ctx, DownloadApplicationDocumentOperation, r); {
+			switch err := c.securityBearerAuth(ctx, DeleteApplicationDraftOperation, r); {
 			case err == nil: // if NO error
 				satisfied[0] |= 1 << 0
 			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
@@ -387,7 +401,368 @@ func (c *Client) sendDownloadApplicationDocument(ctx context.Context, params Dow
 	defer resp.Body.Close()
 
 	stage = "DecodeResponse"
-	result, err := decodeDownloadApplicationDocumentResponse(resp)
+	result, err := decodeDeleteApplicationDraftResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// DownloadAchievementDocument invokes download_achievement_document operation.
+//
+// Доступно только владельцу черновика. После подачи
+// доступно также администратору.
+//
+// GET /achievement-documents/{documentId}
+func (c *Client) DownloadAchievementDocument(ctx context.Context, params DownloadAchievementDocumentParams) (DownloadAchievementDocumentRes, error) {
+	res, err := c.sendDownloadAchievementDocument(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDownloadAchievementDocument(ctx context.Context, params DownloadAchievementDocumentParams) (res DownloadAchievementDocumentRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("download_achievement_document"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/achievement-documents/{documentId}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DownloadAchievementDocumentOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/achievement-documents/"
+	{
+		// Encode "documentId" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "documentId",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := int64(params.DocumentId); true {
+				return e.EncodeValue(conv.Int64ToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, DownloadAchievementDocumentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeDownloadAchievementDocumentResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetAchievementCategories invokes get_achievement_categories operation.
+//
+// Найти категории достижений.
+//
+// GET /achievement-categories
+func (c *Client) GetAchievementCategories(ctx context.Context, params GetAchievementCategoriesParams) (GetAchievementCategoriesRes, error) {
+	res, err := c.sendGetAchievementCategories(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetAchievementCategories(ctx context.Context, params GetAchievementCategoriesParams) (res GetAchievementCategoriesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("get_achievement_categories"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/achievement-categories"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetAchievementCategoriesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/achievement-categories"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "q" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "q",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Q.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetAchievementCategoriesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetAchievementCategoriesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetApplicationDraft invokes get_application_draft operation.
+//
+// Открыть личный черновик владельца сессии.
+//
+// GET /application-draft
+func (c *Client) GetApplicationDraft(ctx context.Context) (GetApplicationDraftRes, error) {
+	res, err := c.sendGetApplicationDraft(ctx)
+	return res, err
+}
+
+func (c *Client) sendGetApplicationDraft(ctx context.Context) (res GetApplicationDraftRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("get_application_draft"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/application-draft"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetApplicationDraftOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/application-draft"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetApplicationDraftOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetApplicationDraftResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -398,8 +773,9 @@ func (c *Client) sendDownloadApplicationDocument(ctx context.Context, params Dow
 // GetApplicationList invokes get_application_list operation.
 //
 // Сервер определяет владельца сессии и актуальную роль
-// по Bearer-токену. Администратор получает все заявки,
-// остальные пользователи — свои.
+// по Bearer-токену. Администратор получает все поданные
+// заявки, остальные пользователи — свои поданные
+// заявки. Черновики в список не входят.
 //
 // GET /applications
 func (c *Client) GetApplicationList(ctx context.Context, params GetApplicationListParams) (GetApplicationListRes, error) {
@@ -866,7 +1242,8 @@ func (c *Client) sendLogin(ctx context.Context, request *LoginRequest) (res Logi
 //
 // Доступно пользователю с ролью admin в профиле
 // (идентификатор определяется по Bearer-токену). Статус
-// заявки можно переводить только вперёд.
+// поданной заявки можно переводить только вперёд. Для
+// черновика возвращается 404.
 //
 // PATCH /admin/applications/{applicationNumber}/status
 func (c *Client) PatchAdminApplicationStatus(ctx context.Context, request *ApplicationStatusPatch, params PatchAdminApplicationStatusParams) (PatchAdminApplicationStatusRes, error) {
@@ -995,21 +1372,27 @@ func (c *Client) sendPatchAdminApplicationStatus(ctx context.Context, request *A
 	return result, nil
 }
 
-// PatchApplication invokes patch_application operation.
+// PutApplication invokes put_application operation.
 //
-// В JSON передаются поля, которые нужно изменить.
-// Пропущенные поля сохраняют прежние значения.
+// Автор передаёт текущую revision, непустое личное
+// название title и все достижения
+// в исходном порядке с прежними категориями. Можно
+// менять описания, ссылки и документы.
+// Обязательные поля проверяются как при подаче.
+// Пропущенные документы удаляются.
+// Допустимы статусы submitted, on_work и rejected. Статус и дата
+// подачи сохраняются.
 //
-// PATCH /applications/{applicationNumber}
-func (c *Client) PatchApplication(ctx context.Context, request *ApplicationPatch, params PatchApplicationParams) (PatchApplicationRes, error) {
-	res, err := c.sendPatchApplication(ctx, request, params)
+// PUT /applications/{applicationNumber}
+func (c *Client) PutApplication(ctx context.Context, request *DraftFormMultipart, params PutApplicationParams) (PutApplicationRes, error) {
+	res, err := c.sendPutApplication(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPatchApplication(ctx context.Context, request *ApplicationPatch, params PatchApplicationParams) (res PatchApplicationRes, err error) {
+func (c *Client) sendPutApplication(ctx context.Context, request *DraftFormMultipart, params PutApplicationParams) (res PutApplicationRes, err error) {
 	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("patch_application"),
-		semconv.HTTPRequestMethodKey.String("PATCH"),
+		otelogen.OperationID("put_application"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
 		semconv.URLTemplateKey.String("/applications/{applicationNumber}"),
 	}
 	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
@@ -1026,7 +1409,7 @@ func (c *Client) sendPatchApplication(ctx context.Context, request *ApplicationP
 	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
 
 	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, PatchApplicationOperation,
+	ctx, span := c.cfg.Tracer.Start(ctx, PutApplicationOperation,
 		trace.WithAttributes(otelAttrs...),
 		clientSpanKind,
 	)
@@ -1067,154 +1450,6 @@ func (c *Client) sendPatchApplication(ctx context.Context, request *ApplicationP
 		pathParts[1] = encoded
 	}
 	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "userId" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "userId",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.UserId))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "PATCH", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodePatchApplicationRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:BearerAuth"
-			switch err := c.securityBearerAuth(ctx, PatchApplicationOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"BearerAuth\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	defer resp.Body.Close()
-
-	stage = "DecodeResponse"
-	result, err := decodePatchApplicationResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// PutApplication invokes put_application operation.
-//
-// Роль определяется сервером по профилю владельца
-// Bearer-токена. Администратор получает 409 до разбора
-// формы. Новой заявке сервер присваивает номер и статус
-// submitted.
-//
-// PUT /applications
-func (c *Client) PutApplication(ctx context.Context, request *ApplicationCreateMultipart, params PutApplicationParams) (PutApplicationRes, error) {
-	res, err := c.sendPutApplication(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendPutApplication(ctx context.Context, request *ApplicationCreateMultipart, params PutApplicationParams) (res PutApplicationRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("put_application"),
-		semconv.HTTPRequestMethodKey.String("PUT"),
-		semconv.URLTemplateKey.String("/applications"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, PutApplicationOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/applications"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "userId" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "userId",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			return e.EncodeValue(conv.StringToString(params.UserId))
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "PUT", u)
@@ -1267,6 +1502,121 @@ func (c *Client) sendPutApplication(ctx context.Context, request *ApplicationCre
 
 	stage = "DecodeResponse"
 	result, err := decodePutApplicationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// PutApplicationDraft invokes put_application_draft operation.
+//
+// Можно сохранить черновик без названия и с
+// незаполненными достижениями. Непустые ссылки и файлы
+// проверяются при сохранении.
+// Для изменения передайте последнюю полученную версию
+// и все сохраняемые достижения.
+// Пропущенные документы удаляются. Файлы передаются в
+// порядке достижений.
+//
+// PUT /application-draft
+func (c *Client) PutApplicationDraft(ctx context.Context, request *DraftFormMultipart) (PutApplicationDraftRes, error) {
+	res, err := c.sendPutApplicationDraft(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendPutApplicationDraft(ctx context.Context, request *DraftFormMultipart) (res PutApplicationDraftRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("put_application_draft"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/application-draft"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PutApplicationDraftOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/application-draft"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePutApplicationDraftRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, PutApplicationDraftOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodePutApplicationDraftResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -1471,6 +1821,120 @@ func (c *Client) sendRegister(ctx context.Context, request *RegisterRequest) (re
 
 	stage = "DecodeResponse"
 	result, err := decodeRegisterResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SubmitApplicationDraft invokes submit_application_draft operation.
+//
+// Обязательны непустое личное название и хотя бы одно
+// достижение. У каждого обязательны категория, описание
+// и хотя бы одно подтверждение (ссылка, РК в СЭД Дело или
+// документ).
+// У той же заявки статус меняется с draft на submitted и
+// фиксируется дата подачи.
+//
+// POST /application-draft/submit
+func (c *Client) SubmitApplicationDraft(ctx context.Context, request *DraftSubmission) (SubmitApplicationDraftRes, error) {
+	res, err := c.sendSubmitApplicationDraft(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendSubmitApplicationDraft(ctx context.Context, request *DraftSubmission) (res SubmitApplicationDraftRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("submit_application_draft"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/application-draft/submit"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SubmitApplicationDraftOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/application-draft/submit"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSubmitApplicationDraftRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, SubmitApplicationDraftOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeSubmitApplicationDraftResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

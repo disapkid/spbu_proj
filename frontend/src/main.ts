@@ -1,7 +1,7 @@
 import { createApplicationUseCases } from "./application/applications.js";
 import { createDraftEditor } from "./application/drafts.js";
 import { authApi, createPortalApi, onSessionChange, readSession, saveSession, type Session } from "./infrastructure/api.js";
-import { createLocalDraftRepository } from "./infrastructure/local-draft.js";
+import { legacyDraft } from "./infrastructure/local-draft.js";
 import { mountAccount } from "./presentation/account-handler.js";
 import { mountApplicationForm } from "./presentation/application-form-handler.js";
 import { mountApplications } from "./presentation/applications-handler.js";
@@ -38,10 +38,13 @@ async function openAccount(session: Session): Promise<void> {
   const isAdmin = profile.role === "admin";
   getElement("application-shell", HTMLDivElement).innerHTML = workspaceLayout(isAdmin);
   const shell = mountShell();
-  mountApplications(list, isAdmin, api, shell.showToast);
+  const refresh = mountApplications(list, isAdmin, api, shell.showToast);
   if (!isAdmin) {
-    const editor = createDraftEditor(createLocalDraftRepository(session.userId));
-    mountApplicationForm(editor, shell.showToast);
+    const editor = createDraftEditor(api, legacyDraft(session.userId));
+    mountApplicationForm(editor, shell.showToast, () => {
+      shell.showView("applications");
+      refresh();
+    });
   }
   mountAccount(profile, () => signOut(), api.readAvatar, api.uploadAvatar);
   history.replaceState(null, "", "#applications");

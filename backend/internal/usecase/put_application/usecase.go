@@ -2,82 +2,65 @@ package put_application
 
 import (
 	"context"
-	"crypto/rand"
-	"errors"
-	"fmt"
-	"io"
-	"time"
 
 	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
 	"spbu_proj/internal/domain/file"
 	"spbu_proj/internal/domain/user"
+	"spbu_proj/internal/usecase/internal/drafts"
 )
 
 type Repository interface {
-	Profile(ctx context.Context, userID string) (user.Profile, error)
-	Create(ctx context.Context, userID string, fields Fields, documents []application.Document) (application.Application, error)
-}
-
-type ObjectStore interface {
-	Put(ctx context.Context, key string, content io.Reader, size int64, contentType string) error
-	Delete(ctx context.Context, key string) error
+	OwnApplication(ctx context.Context, userID string, id int64) (application.Application, error)
+	UpdateApplication(ctx context.Context, userID string, id int64, content application.Draft) (application.Application, []string, error)
 }
 
 type UseCase struct {
 	repo    Repository
-	objects ObjectStore
+	objects drafts.ObjectStore
 }
 
-func New(repo Repository, objects ObjectStore) *UseCase {
+func New(repo Repository, objects drafts.ObjectStore) *UseCase {
 	return &UseCase{repo: repo, objects: objects}
 }
 
-func (u *UseCase) PutApplication(ctx context.Context, access user.Access, fields Fields, uploads []file.Upload) (_ application.Application, err error) {
+func (u *UseCase) Update(ctx context.Context, actor user.SessionUser, id int64, content application.Draft, uploads [][]file.Upload) (application.Application, error) {
 	if err := ctx.Err(); err != nil {
 		return application.Application{}, err
 	}
-	if err := access.Validate(); err != nil {
-		return application.Application{}, err
+	if actor.ID == "" || actor.Role == user.RoleAdmin {
+		return application.Application{}, domainerrors.ErrForbidden
 	}
-	profile, err := u.repo.Profile(ctx, access.AuthenticatedID)
+	if content.Revision == "" || len(uploads) != len(content.Achievements) {
+		return application.Application{}, domainerrors.ErrInvalidRequest
+	}
+	current, err := u.repo.OwnApplication(ctx, actor.ID, id)
 	if err != nil {
-		if errors.Is(err, domainerrors.ErrProfileNotFound) {
-			return application.Application{}, domainerrors.ErrMissingProfile
-		}
 		return application.Application{}, err
 	}
-
-	if profile.IsAdmin() {
-		return application.Application{}, domainerrors.ErrAdminCannotSubmit
+	if current.Status == application.Approved || current.Revision != content.Revision {
+		return application.Application{}, domainerrors.ErrApplicationConflict
 	}
-
-	documents := make([]application.Document, 0, len(uploads))
-	defer func() {
-		if err == nil || len(documents) == 0 {
-			return
-		}
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		defer cancel()
-		for _, doc := range documents {
-			if cleanupErr := u.objects.Delete(cleanupCtx, doc.Key); cleanupErr != nil {
-				err = fmt.Errorf("create application failed (%v); delete uploaded object %s: %w", err, doc.Key, cleanupErr)
-			}
-		}
-	}()
-
-	for _, upload := range uploads {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return application.Application{}, ctxErr
-		}
-		doc := application.Document{Key: "applications/" + rand.Text(), Name: upload.Name, Size: upload.Size, ContentType: upload.ContentType}
-		documents = append(documents, doc)
-		if err := u.objects.Put(ctx, doc.Key, upload.Body, doc.Size, doc.ContentType); err != nil {
-			return application.Application{}, fmt.Errorf("upload document: %w", err)
+	content.Title, err = application.NormalizeTitle(content.Title, true)
+	if err != nil {
+		return application.Application{}, err
+	}
+	if len(current.Achievements) != len(content.Achievements) {
+		return application.Application{}, domainerrors.ErrChangedCategories
+	}
+	for i, item := range content.Achievements {
+		if item.CategoryCode != current.Achievements[i].CategoryCode {
+			return application.Application{}, domainerrors.ErrChangedCategories
 		}
 	}
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return application.Application{}, ctxErr
+	if err := drafts.PrepareAchievements(&content, current.Achievements, uploads); err != nil {
+		return application.Application{}, err
 	}
-	return u.repo.Create(ctx, access.AuthenticatedID, fields, documents)
+	app := application.Application{Achievements: content.Achievements}
+	if err := app.ValidateAchievements(); err != nil {
+		return application.Application{}, err
+	}
+	return drafts.SaveWithDocuments(ctx, u.objects, content, uploads, func() (application.Application, []string, error) {
+		return u.repo.UpdateApplication(ctx, actor.ID, id, content)
+	})
 }

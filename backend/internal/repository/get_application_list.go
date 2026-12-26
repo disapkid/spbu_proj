@@ -7,11 +7,11 @@ import (
 )
 
 const (
-	applicationListOrder              = " ORDER BY a.created_at DESC, a.id DESC, d.id"
+	applicationListOrder              = " ORDER BY a.submitted_at DESC, a.id DESC"
 	listUserApplicationsQuery         = selectUserApplications + applicationListOrder
 	listUserApplicationsByStatusQuery = selectUserApplications + " AND a.status = ?" + applicationListOrder
 	listAllApplicationsQuery          = selectApplicationsBase + applicationListOrder
-	listAllApplicationsByStatusQuery  = selectApplicationsBase + " WHERE a.status = ?" + applicationListOrder
+	listAllApplicationsByStatusQuery  = selectApplicationsBase + " AND a.status = ?" + applicationListOrder
 )
 
 func (s *SQLite) List(ctx context.Context, userID string, status application.Status) ([]application.Application, error) {

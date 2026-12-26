@@ -11,10 +11,10 @@ import (
 )
 
 type PatchAdminApplicationStatusHandler struct {
-	patchStatus func(context.Context, string, int64, application.Status) (application.Application, error)
+	patchStatus func(context.Context, string, int64, application.Status, string) (application.Application, error)
 }
 
-func New(patchStatus func(context.Context, string, int64, application.Status) (application.Application, error)) PatchAdminApplicationStatusHandler {
+func New(patchStatus func(context.Context, string, int64, application.Status, string) (application.Application, error)) PatchAdminApplicationStatusHandler {
 	return PatchAdminApplicationStatusHandler{patchStatus: patchStatus}
 }
 
@@ -30,7 +30,7 @@ func (h PatchAdminApplicationStatusHandler) PatchAdminApplicationStatus(
 	if !status.Valid() {
 		return nil, domainerrors.ErrInvalidStatus
 	}
-	app, err := h.patchStatus(ctx, request.AuthenticatedUser(ctx).ID, id, status)
+	app, err := h.patchStatus(ctx, request.AuthenticatedUser(ctx).ID, id, status, req.Revision.Or(""))
 	if err != nil {
 		return nil, err
 	}

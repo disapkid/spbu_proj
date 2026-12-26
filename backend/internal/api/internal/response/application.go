@@ -6,20 +6,51 @@ import (
 )
 
 func Application(a application.Application) *gen.Application {
-	documents := make([]gen.ApplicationDocument, 0, len(a.Documents))
-	for _, doc := range a.Documents {
-		documents = append(documents, gen.ApplicationDocument{ID: gen.DocumentId(doc.ID), Name: doc.Name, Size: doc.Size})
-	}
 	return &gen.Application{
-		ID:         gen.ApplicationNumber(a.ID),
-		Title:      gen.ApplicationTitle(a.Title),
-		Summary:    gen.ApplicationSummary(a.Summary),
-		Department: a.Department,
-		Status:     gen.ApplicationStatus(a.Status),
-		Date:       a.Date,
-		Story:      applicationStory(a),
-		Documents:  documents,
+		ID:           gen.ApplicationNumber(a.ID),
+		Revision:     a.Revision,
+		AuthorName:   a.AuthorName,
+		Department:   a.Department,
+		Status:       gen.ApplicationStatus(a.Status),
+		Date:         a.Date,
+		Story:        applicationStory(a),
+		Achievements: achievements(a.Achievements),
 	}
+}
+
+// Only the author receives the private title.
+func OwnApplication(a application.Application) *gen.Application {
+	result := Application(a)
+	result.Title = gen.NewOptString(a.Title)
+	return result
+}
+
+func Draft(d application.Draft) *gen.ApplicationDraft {
+	return &gen.ApplicationDraft{
+		Status:       gen.ApplicationDraftStatusDraft,
+		Revision:     d.Revision,
+		Title:        d.Title,
+		Achievements: achievements(d.Achievements),
+	}
+}
+
+func achievements(items []application.Achievement) []gen.Achievement {
+	result := make([]gen.Achievement, len(items))
+	for i, a := range items {
+		result[i] = gen.Achievement{
+			CategoryCode: a.CategoryCode, Description: a.Description,
+			Links: append([]string{}, a.Links...), Documents: documents(a.Documents),
+		}
+	}
+	return result
+}
+
+func documents(items []application.Document) []gen.AchievementDocument {
+	result := make([]gen.AchievementDocument, len(items))
+	for i, doc := range items {
+		result[i] = gen.AchievementDocument{ID: gen.DocumentId(doc.ID), Name: doc.Name, Size: doc.Size}
+	}
+	return result
 }
 
 func applicationStory(a application.Application) []gen.ApplicationStoryStep {

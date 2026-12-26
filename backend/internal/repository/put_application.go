@@ -2,36 +2,57 @@ package repository
 
 import (
 	"context"
+	"crypto/rand"
+	"database/sql"
+	"errors"
 
 	"spbu_proj/internal/domain/application"
-	putapplication "spbu_proj/internal/usecase/put_application"
+	domainerrors "spbu_proj/internal/domain/errors"
 )
 
 const (
-	insertApplicationQuery = `
-	INSERT INTO applications (user_id, title, description)
-	VALUES (?, ?, ?) RETURNING id`
-
-	insertApplicationDocumentQuery = `
-	INSERT INTO application_documents (application_id, object_key, original_name, size_bytes, content_type)
-	VALUES (?, ?, ?, ?, ?)`
+	ownApplicationQuery    = selectUserApplications + " AND a.id = ?"
+	updateApplicationQuery = `
+		UPDATE applications SET title = ?, content_revision = ?
+		WHERE id = ? AND user_id = ? AND content_revision = ?
+		AND status IN ('submitted', 'on_work', 'rejected')
+		AND EXISTS (SELECT 1 FROM user_data WHERE user_id = applications.user_id AND role <> 'admin')
+		RETURNING id`
 )
 
-func (s *SQLite) Create(ctx context.Context, userID string, fields putapplication.Fields, documents []application.Document) (application.Application, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
+func (s *SQLite) OwnApplication(ctx context.Context, userID string, id int64) (application.Application, error) {
+	apps, err := readApplications(ctx, s.db, ownApplicationQuery, userID, id)
 	if err != nil {
 		return application.Application{}, err
 	}
+	if len(apps) == 0 {
+		return application.Application{}, domainerrors.ErrApplicationNotFound
+	}
+	return apps[0], nil
+}
+
+func (s *SQLite) UpdateApplication(ctx context.Context, userID string, id int64, content application.Draft) (application.Application, []string, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return application.Application{}, nil, err
+	}
 	defer tx.Rollback()
 
-	var id int64
-	if err := tx.QueryRowContext(ctx, insertApplicationQuery, userID, fields.Title, fields.Summary).Scan(&id); err != nil {
-		return application.Application{}, err
+	// Approval or a competing edit can happen while the files are uploading.
+	err = tx.QueryRowContext(ctx, updateApplicationQuery, content.Title, rand.Text(), id, userID, content.Revision).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return application.Application{}, nil, domainerrors.ErrApplicationConflict
 	}
-	for _, doc := range documents {
-		if _, err := tx.ExecContext(ctx, insertApplicationDocumentQuery, id, doc.Key, doc.Name, doc.Size, doc.ContentType); err != nil {
-			return application.Application{}, err
-		}
+	if err != nil {
+		return application.Application{}, nil, err
 	}
-	return readAndCommit(ctx, tx, userID, id)
+	removed, err := replaceAchievements(ctx, tx, id, content.Achievements)
+	if err != nil {
+		return application.Application{}, nil, err
+	}
+	app, err := readByIDAndCommit(ctx, tx, id)
+	if err != nil {
+		return application.Application{}, nil, err
+	}
+	return app, removed, nil
 }

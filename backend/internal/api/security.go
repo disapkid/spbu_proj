@@ -33,8 +33,15 @@ func (a bearerAuth) HandleBearerAuth(ctx context.Context, operation generated.Op
 		}
 		return ctx, domainerrors.ErrUnauthorized
 	}
-	if operation == generated.PutApplicationOperation && session.Role == user.RoleAdmin {
-		return ctx, domainerrors.ErrAdminCannotSubmit
+	if session.Role == user.RoleAdmin {
+		switch operation {
+		case generated.PutApplicationOperation:
+			return ctx, domainerrors.ErrForbidden
+		case generated.GetApplicationDraftOperation,
+			generated.PutApplicationDraftOperation, generated.DeleteApplicationDraftOperation,
+			generated.SubmitApplicationDraftOperation:
+			return ctx, domainerrors.ErrAdminCannotSubmit
+		}
 	}
 	return request.WithAuthenticatedUser(ctx, session), nil
 }

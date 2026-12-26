@@ -34,14 +34,18 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 }
 
 var operationRolesBearerAuth = map[string][]string{
-	DownloadApplicationDocumentOperation: []string{},
+	DeleteApplicationDraftOperation:      []string{},
+	DownloadAchievementDocumentOperation: []string{},
+	GetAchievementCategoriesOperation:    []string{},
+	GetApplicationDraftOperation:         []string{},
 	GetApplicationListOperation:          []string{},
 	GetAvatarOperation:                   []string{},
 	GetPersonalDataOperation:             []string{},
 	PatchAdminApplicationStatusOperation: []string{},
-	PatchApplicationOperation:            []string{},
 	PutApplicationOperation:              []string{},
+	PutApplicationDraftOperation:         []string{},
 	PutAvatarOperation:                   []string{},
+	SubmitApplicationDraftOperation:      []string{},
 }
 
 func (s *Server) securityBearerAuth(ctx context.Context, operationName OperationName, req *http.Request) (context.Context, bool, error) {

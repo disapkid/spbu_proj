@@ -11,7 +11,7 @@ import (
 
 type Repository interface {
 	Profile(ctx context.Context, userID string) (user.Profile, error)
-	UpdateStatus(ctx context.Context, reviewerID string, id int64, status application.Status) (application.Application, error)
+	UpdateStatus(ctx context.Context, reviewerID string, id int64, status application.Status, revision string) (application.Application, error)
 }
 
 type UseCase struct {
@@ -22,7 +22,7 @@ func New(repo Repository) *UseCase {
 	return &UseCase{repo: repo}
 }
 
-func (u *UseCase) PatchAdminApplicationStatus(ctx context.Context, authenticatedID string, id int64, status application.Status) (application.Application, error) {
+func (u *UseCase) PatchAdminApplicationStatus(ctx context.Context, authenticatedID string, id int64, status application.Status, revision string) (application.Application, error) {
 	if err := ctx.Err(); err != nil {
 		return application.Application{}, err
 	}
@@ -45,5 +45,5 @@ func (u *UseCase) PatchAdminApplicationStatus(ctx context.Context, authenticated
 	if err := ctx.Err(); err != nil {
 		return application.Application{}, err
 	}
-	return u.repo.UpdateStatus(ctx, authenticatedID, id, status)
+	return u.repo.UpdateStatus(ctx, authenticatedID, id, status, revision)
 }

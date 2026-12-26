@@ -5,8 +5,20 @@ type CheckLoginRes interface {
 	checkLoginRes()
 }
 
-type DownloadApplicationDocumentRes interface {
-	downloadApplicationDocumentRes()
+type DeleteApplicationDraftRes interface {
+	deleteApplicationDraftRes()
+}
+
+type DownloadAchievementDocumentRes interface {
+	downloadAchievementDocumentRes()
+}
+
+type GetAchievementCategoriesRes interface {
+	getAchievementCategoriesRes()
+}
+
+type GetApplicationDraftRes interface {
+	getApplicationDraftRes()
 }
 
 type GetApplicationListRes interface {
@@ -29,8 +41,8 @@ type PatchAdminApplicationStatusRes interface {
 	patchAdminApplicationStatusRes()
 }
 
-type PatchApplicationRes interface {
-	patchApplicationRes()
+type PutApplicationDraftRes interface {
+	putApplicationDraftRes()
 }
 
 type PutApplicationRes interface {
@@ -43,4 +55,8 @@ type PutAvatarRes interface {
 
 type RegisterRes interface {
 	registerRes()
+}
+
+type SubmitApplicationDraftRes interface {
+	submitApplicationDraftRes()
 }

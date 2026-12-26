@@ -1,28 +1,31 @@
-import { InvalidDraftError, type createDraftEditor } from "../application/drafts.js";
-import { achievementCategories } from "../domain/achievement-category.js";
-import type { DraftAchievement } from "../domain/application.js";
+import { InvalidDraftError, TitleError, type createDraftEditor, type DraftAchievement } from "../application/drafts.js";
+import { achievementCard, mountAchievementFields, showFormError } from "./achievement-card.js";
 import { mountCategoryPicker } from "./category-picker.js";
-import { mountDialog } from "./dialog.js";
+import { mountConfirmation } from "./dialog.js";
 import { getElement } from "./dom.js";
 
-export function mountApplicationForm(editor: ReturnType<typeof createDraftEditor>, showToast: (message: string) => void): void {
+export function mountApplicationForm(
+  editor: ReturnType<typeof createDraftEditor>, showToast: (message: string) => void, onSubmitted: () => void,
+): void {
   const form = getElement("application-form", HTMLFormElement);
+  const title = getElement("application-title", HTMLInputElement);
   const list = getElement("achievements", HTMLDivElement);
   const count = getElement("achievement-count", HTMLSpanElement);
   const add = getElement("add-achievement", HTMLButtonElement);
   const save = getElement("save-draft", HTMLButtonElement);
+  const submit = getElement("submit-application", HTMLButtonElement);
+  const retry = getElement("retry-draft", HTMLButtonElement);
   const discard = getElement("discard-draft", HTMLButtonElement);
   const status = getElement("draft-status", HTMLSpanElement);
   const errorMessage = getElement("application-error", HTMLParagraphElement);
   const topbar = getElement("topbar-cta", HTMLButtonElement);
-  const removeDialog = mountDialog(getElement("remove-achievement-dialog", HTMLDialogElement));
+  const confirmDiscard = mountConfirmation(getElement("discard-draft-dialog", HTMLDialogElement));
+  const confirmRemove = mountConfirmation(getElement("remove-achievement-dialog", HTMLDialogElement));
   const removeMessage = getElement("remove-message", HTMLParagraphElement);
-  const confirmRemove = getElement("confirm-remove", HTMLButtonElement);
-  const collapsed = new WeakSet<Readonly<DraftAchievement>>();
+  const cards = new WeakMap<Readonly<DraftAchievement>, ReturnType<typeof achievementCard>>();
 
   function showError(error: unknown): void {
-    errorMessage.textContent = error instanceof Error ? error.message : "Не удалось обновить черновик.";
-    errorMessage.hidden = false;
+    showFormError(error, errorMessage, title, list);
   }
 
   function updateStatus(): void {
@@ -31,33 +34,37 @@ export function mountApplicationForm(editor: ReturnType<typeof createDraftEditor
     discard.hidden = !editor.hasSavedDraft;
     const action = editor.hasSavedDraft || changed ? "Продолжить черновик" : "+ Новая заявка";
     if (topbar.textContent !== action) topbar.textContent = action;
-    const message = changed ? "Есть несохранённые изменения" : editor.hasSavedDraft ? "Черновик сохранён" : "";
-    if (status.textContent !== message) status.textContent = message;
+    const message = editor.imported ? "Сохраните черновик из браузера на сервере" :
+      changed ? "Есть несохранённые изменения" : editor.hasSavedDraft ? "Черновик сохранён" : "";
+    const text = [message, editor.notice].filter(Boolean).join(". ");
+    if (status.textContent !== text) status.textContent = text;
   }
 
-  const openPicker = mountCategoryPicker((category, index) => {
+  const openPicker = mountCategoryPicker(editor.searchCategories, editor.category, (category, index) => {
     editor.selectCategory(category, index);
     render();
     updateStatus();
-    const position = index ?? editor.achievements.length - 1;
-    const section = getElement(`description-section-${position}`, HTMLDetailsElement);
-    if (section.open) getElement(`description-${position}`, HTMLTextAreaElement).focus();
-    else section.querySelector("summary")!.focus();
+    if (index === undefined) {
+      cards.get(editor.achievements[editor.achievements.length - 1])!.summary.focus();
+      return;
+    }
+    const section = getElement(`description-section-${index}`, HTMLButtonElement);
+    if (section.getAttribute("aria-expanded") === "true") getElement(`description-${index}`, HTMLTextAreaElement).focus();
+    else section.focus();
   });
 
   function render(): void {
+    title.value = editor.title;
     count.textContent = String(editor.achievements.length);
     list.replaceChildren();
     editor.achievements.forEach((item, index) => {
-      const category = achievementCategories.find(entry => entry.code === item.categoryCode)!;
-      const card = document.createElement("fieldset");
-      card.className = "achievement";
-      card.innerHTML = `
-        <legend>Достижение № ${index + 1}</legend>
-        <div class="achievement-category">
-          <strong></strong>
-          <span></span>
-        </div>
+      const category = editor.category(item.categoryCode);
+      const previous = cards.get(item);
+      const open = previous?.summary.getAttribute("aria-expanded") === "true";
+      const view = achievementCard(index, item.categoryCode, category?.name ?? "Выберите категорию", open);
+      cards.set(item, view);
+      const descriptionOpen = previous?.body.querySelector(".achievement-description > button")?.getAttribute("aria-expanded") !== "false";
+      view.body.innerHTML = `
         <div class="achievement-actions">
           <button type="button" class="pill pill-secondary pill-sm" id="change-${index}" aria-haspopup="dialog">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -71,96 +78,88 @@ export function mountApplicationForm(editor: ReturnType<typeof createDraftEditor
             </svg>
             Удалить достижение
           </button>
-        </div>
-        <details class="achievement-description" id="description-section-${index}" ${collapsed.has(item) ? "" : "open"}>
-          <summary>
-            <span id="description-label-${index}">Описание</span>
-            <span class="description-toggle">
-              <span class="collapse-label">Свернуть</span>
-              <span class="expand-label">Развернуть</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
-            </span>
-          </summary>
-          <div class="field">
-            <textarea id="description-${index}" placeholder="Опишите ваше достижение"
-              aria-labelledby="description-label-${index}" aria-describedby="hint-${index}"></textarea>
-            <details class="description-hint">
-              <summary>
-                Что указать в описании
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
-              </summary>
-              <p id="hint-${index}"></p>
-            </details>
-          </div>
-        </details>`;
-      card.querySelector("strong")!.textContent = category.code;
-      card.querySelector(".achievement-category span")!.textContent = category.name;
-      list.append(card);
-
-      const section = getElement(`description-section-${index}`, HTMLDetailsElement);
-      section.addEventListener("toggle", () => {
-        if (section.open) collapsed.delete(item);
-        else collapsed.add(item);
-      });
-      const description = getElement(`description-${index}`, HTMLTextAreaElement);
-      description.value = item.description;
-      getElement(`hint-${index}`, HTMLParagraphElement).textContent = category.hint;
-      description.addEventListener("input", () => {
-        editor.describe(index, description.value);
-        updateStatus();
-      });
+        </div>`;
+      list.append(view.card);
+      mountAchievementFields(view.body, editor, index, String(index), updateStatus, showToast, descriptionOpen, category?.descriptionHint);
       getElement(`change-${index}`, HTMLButtonElement).addEventListener("click", () => openPicker(index));
       getElement(`remove-${index}`, HTMLButtonElement).addEventListener("click", () => {
-        removeMessage.textContent = `Достижение № ${index + 1} (категория ${category.code}) и его описание будут удалены из заявки.`;
-        confirmRemove.onclick = () => removeDialog.close(() => {
+        const code = category ? ` (категория ${category.code})` : "";
+        removeMessage.textContent = `Достижение № ${index + 1}${code}, его описание, ссылки и документы будут удалены из заявки.`;
+        confirmRemove(() => {
           editor.removeAchievement(index);
           render();
           updateStatus();
           const next = Math.min(index, editor.achievements.length - 1);
           if (next < 0) add.focus();
-          else getElement(`change-${next}`, HTMLButtonElement).focus();
+          else cards.get(editor.achievements[next])!.summary.focus();
         });
-        removeDialog.open();
       });
     });
   }
 
-  add.addEventListener("click", () => openPicker());
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    try {
-      editor.save();
-      updateStatus();
-      showToast("Черновик сохранён в этом браузере");
-    } catch (error) {
-      showError(error);
-      if (!editor.achievements.length) add.focus();
-    }
-  });
+  function setBusy(message: string): void {
+    title.disabled = list.inert = add.disabled = save.disabled = submit.disabled = discard.disabled = Boolean(message);
+    retry.hidden = true;
+    errorMessage.hidden = true;
+    status.textContent = message;
+  }
 
-  discard.addEventListener("click", () => {
-    if (!window.confirm("Удалить черновик и все его достижения из этого браузера?")) return;
+  async function restore(): Promise<void> {
+    setBusy("Загружаем черновик…");
     try {
-      editor.discard();
-      save.disabled = false;
-      add.disabled = false;
+      await editor.restore();
+      setBusy("");
       render();
       updateStatus();
-      add.focus();
-      showToast("Черновик удалён");
     } catch (error) {
+      status.textContent = "";
       showError(error);
+      discard.disabled = false;
+      discard.hidden = !(error instanceof InvalidDraftError);
+      retry.hidden = !discard.hidden;
     }
-  });
-
-  try {
-    editor.restore();
-    render();
-    updateStatus();
-  } catch (error) {
-    showError(error);
-    save.disabled = true;
-    add.disabled = true;
-    discard.hidden = !(error instanceof InvalidDraftError);
   }
+
+  async function change(operation: "save" | "submit" | "discard"): Promise<void> {
+    if (discard.disabled || (save.disabled && operation !== "discard")) return;
+    const damaged = save.disabled;
+    setBusy({ save: "Сохраняем…", submit: "Подаём заявку…", discard: "Удаляем…" }[operation]);
+    try {
+      await editor[operation]();
+      setBusy("");
+      render();
+      updateStatus();
+      if (operation === "submit") onSubmitted();
+      else if (operation === "discard") add.focus();
+      const result = { save: "Черновик сохранён", submit: "Заявка подана", discard: "Черновик удалён" }[operation];
+      showToast(editor.notice ? `${result}. ${editor.notice}` : result);
+    } catch (error) {
+      if (damaged) {
+        discard.disabled = false;
+        status.textContent = "";
+        showError(error);
+        return;
+      }
+      // Submission can fail after the server has already accepted the new files.
+      setBusy("");
+      render();
+      updateStatus();
+      showError(error);
+      if (!editor.achievements.length && error instanceof Error && !(error instanceof TitleError)) add.focus();
+    }
+  }
+
+  title.addEventListener("input", () => {
+    editor.setTitle(title.value);
+    updateStatus();
+  });
+  add.addEventListener("click", () => openPicker());
+  retry.addEventListener("click", () => void restore());
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    void change("save");
+  });
+  submit.addEventListener("click", () => void change("submit"));
+  discard.addEventListener("click", () => confirmDiscard(() => void change("discard")));
+  void restore();
 }

@@ -13,15 +13,15 @@ import (
 )
 
 func TestPatchAdminApplicationStatusDelegatesAndMapsResponse(t *testing.T) {
-	handler := New(func(_ context.Context, authenticatedID string, id int64, status application.Status) (application.Application, error) {
-		if authenticatedID != "admin" || id != 42 || status != application.Rejected {
-			t.Fatalf("unexpected arguments: %q, %d, %q", authenticatedID, id, status)
+	handler := New(func(_ context.Context, authenticatedID string, id int64, status application.Status, revision string) (application.Application, error) {
+		if authenticatedID != "admin" || id != 42 || status != application.Rejected || revision != "rev-1" {
+			t.Fatalf("unexpected arguments: %q, %d, %q, %q", authenticatedID, id, status, revision)
 		}
-		return application.Application{ID: id, Status: status, Title: "Title", Summary: "Summary"}, nil
+		return application.Application{ID: id, Status: status}, nil
 	})
 	ctx := request.WithAuthenticatedUser(t.Context(), user.SessionUser{ID: "admin"})
 	res, err := handler.PatchAdminApplicationStatus(ctx,
-		&gen.ApplicationStatusPatch{Status: gen.ApplicationStatusRejected},
+		&gen.ApplicationStatusPatch{Status: gen.ApplicationStatusRejected, Revision: gen.NewOptString("rev-1")},
 		gen.PatchAdminApplicationStatusParams{ApplicationNumber: 42})
 	result, ok := res.(*gen.Application)
 	if err != nil || !ok || result.ID != 42 || result.Status != gen.ApplicationStatusRejected {
@@ -30,7 +30,7 @@ func TestPatchAdminApplicationStatusDelegatesAndMapsResponse(t *testing.T) {
 }
 
 func TestPatchAdminApplicationStatusRejectsInvalidStatus(t *testing.T) {
-	handler := New(func(context.Context, string, int64, application.Status) (application.Application, error) {
+	handler := New(func(context.Context, string, int64, application.Status, string) (application.Application, error) {
 		t.Fatal("invalid status reached the use case")
 		return application.Application{}, nil
 	})

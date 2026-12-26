@@ -94,10 +94,10 @@ func TestPatchAdminApplicationStatus(t *testing.T) {
 					}
 					return tc.profile, tc.profileErr
 				},
-				update: func(gotCtx context.Context, reviewerID string, id int64, status application.Status) (application.Application, error) {
+				update: func(gotCtx context.Context, reviewerID string, id int64, status application.Status, revision string) (application.Application, error) {
 					updateCalled = true
-					if gotCtx != ctx || reviewerID != tc.authenticatedID || id != 42 || status != tc.status {
-						t.Fatalf("unexpected update arguments: %q, %d, %q", reviewerID, id, status)
+					if gotCtx != ctx || reviewerID != tc.authenticatedID || id != 42 || status != tc.status || revision != "v1" {
+						t.Fatalf("unexpected update arguments: %q, %d, %q, %q", reviewerID, id, status, revision)
 					}
 					if tc.updateErr != nil {
 						return application.Application{}, tc.updateErr
@@ -105,7 +105,7 @@ func TestPatchAdminApplicationStatus(t *testing.T) {
 					return want, nil
 				},
 			}
-			got, err := New(repo).PatchAdminApplicationStatus(ctx, tc.authenticatedID, 42, tc.status)
+			got, err := New(repo).PatchAdminApplicationStatus(ctx, tc.authenticatedID, 42, tc.status, "v1")
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("got error %v, want %v", err, tc.wantErr)
 			}
@@ -122,7 +122,7 @@ func TestPatchAdminApplicationStatus(t *testing.T) {
 func TestUseCaseStopsOnCanceledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := New(nil).PatchAdminApplicationStatus(ctx, "admin-1", 42, application.OnWork); !errors.Is(err, context.Canceled) {
+	if _, err := New(nil).PatchAdminApplicationStatus(ctx, "admin-1", 42, application.OnWork, ""); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected canceled context, got %v", err)
 	}
 }

@@ -10,69 +10,91 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 
 	"spbu_proj/internal/api/check_login"
-	"spbu_proj/internal/api/download_application_document"
+	"spbu_proj/internal/api/delete_application_draft"
+	"spbu_proj/internal/api/download_achievement_document"
+	"spbu_proj/internal/api/get_achievement_categories"
+	"spbu_proj/internal/api/get_application_draft"
 	"spbu_proj/internal/api/get_application_list"
 	"spbu_proj/internal/api/get_avatar"
 	"spbu_proj/internal/api/get_personal_data"
 	"spbu_proj/internal/api/internal/response"
 	"spbu_proj/internal/api/login"
 	"spbu_proj/internal/api/patch_admin_application_status"
-	"spbu_proj/internal/api/patch_application"
 	"spbu_proj/internal/api/put_application"
+	"spbu_proj/internal/api/put_application_draft"
 	"spbu_proj/internal/api/put_avatar"
 	"spbu_proj/internal/api/register"
+	"spbu_proj/internal/api/submit_application_draft"
 	"spbu_proj/internal/domain/application"
 	domainerrors "spbu_proj/internal/domain/errors"
 	"spbu_proj/internal/domain/user"
 	"spbu_proj/internal/generated"
 	"spbu_proj/internal/usecase/authenticate"
 	checklogin "spbu_proj/internal/usecase/check_login"
-	download "spbu_proj/internal/usecase/download_application_document"
+	deletedraft "spbu_proj/internal/usecase/delete_application_draft"
+	downloadevidence "spbu_proj/internal/usecase/download_achievement_document"
+	categories "spbu_proj/internal/usecase/get_achievement_categories"
+	getdraft "spbu_proj/internal/usecase/get_application_draft"
 	listapplications "spbu_proj/internal/usecase/get_application_list"
 	getavatar "spbu_proj/internal/usecase/get_avatar"
 	getprofile "spbu_proj/internal/usecase/get_personal_data"
 	loginuser "spbu_proj/internal/usecase/login"
 	patchstatus "spbu_proj/internal/usecase/patch_admin_application_status"
-	patchapplication "spbu_proj/internal/usecase/patch_application"
 	putapplication "spbu_proj/internal/usecase/put_application"
+	putdraft "spbu_proj/internal/usecase/put_application_draft"
 	putavatar "spbu_proj/internal/usecase/put_avatar"
 	registeruser "spbu_proj/internal/usecase/register"
+	submitdraft "spbu_proj/internal/usecase/submit_application_draft"
 )
 
 const avatarPath = "/api/v1/personal-data/avatar"
 
 type UseCases struct {
-	DownloadDocument        *download.UseCase
-	GetAvatar               *getavatar.UseCase
-	PutAvatar               *putavatar.UseCase
-	Register                *registeruser.UseCase
-	CheckLogin              *checklogin.UseCase
-	Login                   *loginuser.UseCase
-	Authenticate            *authenticate.UseCase
-	ListApplications        *listapplications.UseCase
-	ReadProfile             *getprofile.UseCase
-	CreateApplication       *putapplication.UseCase
-	EditApplication         *patchapplication.UseCase
-	ChangeApplicationStatus *patchstatus.UseCase
+	DownloadAchievementDocument *downloadevidence.UseCase
+	SubmitApplicationDraft      *submitdraft.UseCase
+	DeleteApplicationDraft      *deletedraft.UseCase
+	PutApplication              *putapplication.UseCase
+	PutApplicationDraft         *putdraft.UseCase
+	GetApplicationDraft         *getdraft.UseCase
+	GetAchievementCategories    *categories.UseCase
+	GetAvatar                   *getavatar.UseCase
+	PutAvatar                   *putavatar.UseCase
+	Register                    *registeruser.UseCase
+	CheckLogin                  *checklogin.UseCase
+	Login                       *loginuser.UseCase
+	Authenticate                *authenticate.UseCase
+	ListApplications            *listapplications.UseCase
+	ReadProfile                 *getprofile.UseCase
+	ChangeApplicationStatus     *patchstatus.UseCase
 }
 
 type handler struct {
-	download_application_document.DownloadDocumentHandler
+	download_achievement_document.DownloadAchievementDocumentHandler
+	submit_application_draft.SubmitApplicationDraftHandler
+	delete_application_draft.DeleteApplicationDraftHandler
+	put_application.PutApplicationHandler
+	put_application_draft.PutApplicationDraftHandler
+	get_application_draft.GetApplicationDraftHandler
+	get_achievement_categories.GetAchievementCategoriesHandler
 	get_avatar.GetAvatarHandler
 	register.RegisterHandler
 	check_login.CheckLoginHandler
 	login.LoginHandler
 	get_application_list.GetApplicationListHandler
 	get_personal_data.GetPersonalDataHandler
-	put_application.PutApplicationHandler
 	put_avatar.PutAvatarHandler
-	patch_application.PatchApplicationHandler
 	patch_admin_application_status.PatchAdminApplicationStatusHandler
 }
 
 func NewServer(useCases UseCases) (http.Handler, error) {
 	httpHandler := handler{
-		DownloadDocumentHandler:            download_application_document.New(useCases.DownloadDocument.Download),
+		DownloadAchievementDocumentHandler: download_achievement_document.New(useCases.DownloadAchievementDocument.Download),
+		SubmitApplicationDraftHandler:      submit_application_draft.New(useCases.SubmitApplicationDraft.Submit),
+		DeleteApplicationDraftHandler:      delete_application_draft.New(useCases.DeleteApplicationDraft.Delete),
+		PutApplicationHandler:              put_application.New(useCases.PutApplication.Update),
+		PutApplicationDraftHandler:         put_application_draft.New(useCases.PutApplicationDraft.Save),
+		GetApplicationDraftHandler:         get_application_draft.New(useCases.GetApplicationDraft.Get),
+		GetAchievementCategoriesHandler:    get_achievement_categories.New(useCases.GetAchievementCategories.Search),
 		GetAvatarHandler:                   get_avatar.New(useCases.GetAvatar.GetAvatar),
 		PutAvatarHandler:                   put_avatar.New(useCases.PutAvatar.PutAvatar),
 		RegisterHandler:                    register.New(useCases.Register.Register),
@@ -80,8 +102,6 @@ func NewServer(useCases UseCases) (http.Handler, error) {
 		LoginHandler:                       login.New(useCases.Login.Login),
 		GetApplicationListHandler:          get_application_list.New(useCases.ListApplications.GetApplicationList),
 		GetPersonalDataHandler:             get_personal_data.New(useCases.ReadProfile.GetPersonalData),
-		PutApplicationHandler:              put_application.New(useCases.CreateApplication.PutApplication),
-		PatchApplicationHandler:            patch_application.New(useCases.EditApplication.PatchApplication),
 		PatchAdminApplicationStatusHandler: patch_admin_application_status.New(useCases.ChangeApplicationStatus.PatchAdminApplicationStatus),
 	}
 	server, err := generated.NewServer(httpHandler, bearerAuth{authenticate: useCases.Authenticate.Authenticate},
@@ -99,7 +119,7 @@ func NewServer(useCases UseCases) (http.Handler, error) {
 		}
 		switch r.Method {
 		case http.MethodGet:
-			if r.URL.Path == "/api/v1/auth/check-login" || r.URL.Path == avatarPath {
+			if r.URL.Path == "/api/v1/auth/check-login" || r.URL.Path == avatarPath || r.URL.Path == "/api/v1/application-draft" || r.URL.Path == "/api/v1/applications" {
 				w.Header().Set("Cache-Control", "no-store")
 			}
 		case http.MethodPut:
@@ -131,6 +151,10 @@ func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 		// Keep the generic error response for interrupted requests.
 	case errors.Is(err, domainerrors.ErrAdminCannotSubmit):
 		status, responseErr = http.StatusConflict, domainerrors.ErrAdminCannotSubmit
+	case errors.Is(err, domainerrors.ErrApplicationConflict):
+		status, responseErr = http.StatusConflict, domainerrors.ErrApplicationConflict
+	case errors.As(err, &securityError) && errors.Is(err, domainerrors.ErrForbidden):
+		status, responseErr = http.StatusForbidden, domainerrors.ErrForbidden
 	case errors.As(err, &securityError) && errors.Is(err, domainerrors.ErrInternal):
 		status, responseErr = http.StatusInternalServerError, domainerrors.ErrInternal
 	case errors.As(err, &securityError):
@@ -148,6 +172,8 @@ func handleError(ctx context.Context, w http.ResponseWriter, r *http.Request, er
 		status, responseErr = http.StatusRequestEntityTooLarge, domainerrors.ErrAvatarTooLarge
 	case errors.As(err, &requestError):
 		status, responseErr = http.StatusBadRequest, domainerrors.ErrInvalidRequest
+	case errors.Is(err, domainerrors.ErrDraftConflict):
+		status, responseErr = http.StatusConflict, domainerrors.ErrDraftConflict
 	case errors.Is(err, domainerrors.ErrLoginTaken):
 		status, responseErr = http.StatusConflict, domainerrors.ErrLoginTaken
 	case errors.Is(err, domainerrors.ErrInvalidStatusTransition):

@@ -18,7 +18,6 @@ import (
 func TestApplicationWorkflow(t *testing.T) {
 	server, db, objects := apitest.NewServer(t, "../../migrations")
 	const listPath = "/api/v1/applications?userId=alice&filter="
-	const putPath = "/api/v1/applications?userId=alice"
 	const profilePath = "/api/v1/personal-data?userId=alice"
 
 	profile := apitest.Decode[generated.FacultyProfile](t, apitest.Send(t, server, "GET", profilePath, "alice-token", "", nil, 200))
@@ -32,51 +31,33 @@ func TestApplicationWorkflow(t *testing.T) {
 
 	pdf := "%PDF-1.7\n"
 	png := "\x89PNG\r\n\x1a\n"
-	contentType, body := apitest.ApplicationForm(t, pdf, png)
-	created := apitest.Decode[generated.Application](t, apitest.Send(t, server, "PUT", putPath, "alice-token", contentType, body, 200))
-	if created.ID < 1 || created.Title != "Заявка" ||
+	const payload = `{"revision":"","title":"Учебная работа","achievements":[{"categoryCode":"1005","description":"Пример","links":[],"documentIds":[],"fileCount":2}]}`
+	draft := apitest.Decode[generated.ApplicationDraft](t, apitest.PutDraft(t, server, "alice-token", payload, 200,
+		apitest.Evidence{Name: "report.pdf", Body: pdf}, apitest.Evidence{Name: "scan.png", Body: png}))
+	created := apitest.Decode[generated.Application](t, apitest.SubmitDraft(t, server, "alice-token", draft.Revision, 200))
+	if created.ID < 1 || len(created.Achievements) != 1 ||
 		created.Department != "Кафедра 1" || created.Status != "submitted" ||
 		len(created.Story) != 3 || !created.Story[0].Done || created.Story[1].Done || !created.Story[1].Date.IsNull() {
 		t.Fatalf("unexpected application: %+v", created)
 	}
-	if len(created.Documents) != 2 || created.Documents[0].Name != "doc-0" ||
-		created.Documents[0].Size != int64(len(pdf)) || created.Documents[1].Size != int64(len(png)) {
-		t.Fatalf("unexpected documents: %+v", created.Documents)
+	docs := created.Achievements[0].Documents
+	if len(docs) != 2 || docs[0].Name != "report.pdf" || docs[0].Size != int64(len(pdf)) || docs[1].Size != int64(len(png)) {
+		t.Fatalf("unexpected documents: %+v", docs)
 	}
-	checkObject(t, db, objects, "doc-0", pdf, "application/pdf")
-	checkObject(t, db, objects, "doc-1", png, "image/png")
-
-	patchPath := fmt.Sprintf("/api/v1/applications/%d?userId=alice", created.ID)
-	updated := apitest.Decode[generated.Application](t, apitest.Send(t, server, "PATCH", patchPath, "alice-token",
-		"application/json", strings.NewReader(`{"summary":"Уточнение"}`), 200))
-	if updated.Summary != "Уточнение" || updated.Title != created.Title ||
-		updated.Status != created.Status || !updated.Date.Equal(created.Date) || len(updated.Documents) != 2 {
-		t.Fatalf("PATCH changed unrelated fields: %+v", updated)
-	}
-
-	forbidden := apitest.Send(t, server, "PATCH", patchPath, "bob-token", "application/json",
-		strings.NewReader(`{"summary":"Чужое изменение"}`), 403)
-	if got := apitest.Decode[generated.Error](t, forbidden).Message; got != "Нет доступа к данным указанного пользователя" {
-		t.Fatalf("unexpected forbidden response: %q", got)
-	}
-	missing := apitest.Send(t, server, "PATCH", strings.Replace(patchPath, "alice", "bob", 1), "bob-token", "application/json",
-		strings.NewReader(`{"summary":"Чужое изменение"}`), 404)
-	if got := apitest.Decode[generated.Error](t, missing).Message; got != "Заявка не найдена" {
-		t.Fatalf("unexpected not found response: %q", got)
-	}
+	checkObject(t, db, objects, "report.pdf", pdf, "application/pdf")
+	checkObject(t, db, objects, "scan.png", png, "image/png")
 	if response := apitest.Send(t, server, "GET", "/api/v1/applications?userId=bob&filter=", "bob-token", "", nil, 200); strings.TrimSpace(response.Body.String()) != "[]" {
 		t.Fatalf("another user saw the application: %s", response.Body)
 	}
 
 	apitest.ExecSQL(t, db, "UPDATE user_data SET department = 'Кафедра 2' WHERE user_id = 'alice'")
 	apitest.ExecSQL(t, db, "UPDATE applications SET status = 'on_work' WHERE id = ?", created.ID)
-	contentType, body = apitest.ApplicationForm(t)
-	second := apitest.Decode[generated.Application](t, apitest.Send(t, server, "PUT", putPath, "alice-token", contentType, body, 200))
-	if second.ID <= created.ID || second.Status != "submitted" || second.Documents == nil || len(second.Documents) != 0 {
+	second := apitest.SubmitWithLink(t, server, "alice-token")
+	if second.ID <= created.ID || second.Status != "submitted" || len(second.Achievements) != 1 || second.Achievements[0].Documents == nil || len(second.Achievements[0].Documents) != 0 {
 		t.Fatalf("unexpected application without documents: %+v", second)
 	}
 	all := apitest.Decode[[]generated.Application](t, apitest.Send(t, server, "GET", listPath, "alice-token", "", nil, 200))
-	if len(all) != 2 || all[0].ID != second.ID || all[1].ID != created.ID || all[1].Summary != updated.Summary {
+	if len(all) != 2 || all[0].ID != second.ID || all[1].ID != created.ID || len(all[1].Achievements[0].Documents) != 2 {
 		t.Fatalf("unexpected list: %+v", all)
 	}
 	filtered := apitest.Decode[[]generated.Application](t, apitest.Send(t, server, "GET", listPath+"on_work", "alice-token", "", nil, 200))
@@ -143,11 +124,6 @@ func TestValidationAndAuthorization(t *testing.T) {
 		{"GET", "/applications?userId=alice&filter=wrong", "alice-token", "", 400},
 		{"GET", "/applications?userId=%20&filter=", "admin-token", "", 400},
 		{"GET", "/personal-data?userId=%20", "alice-token", "", 400},
-		{"PATCH", "/applications/0?userId=alice", "alice-token", `{"title":"Test"}`, 400},
-		{"PATCH", "/applications/1?userId=alice", "alice-token", `{}`, 400},
-		{"PATCH", "/applications/1?userId=alice", "alice-token", `{"status":"approved"}`, 400},
-		{"PATCH", "/applications/1?userId=alice", "alice-token", `{"title":null}`, 400},
-		{"PATCH", "/applications/1?userId=alice", "alice-token", `{"email":"alice@example.org"}`, 400},
 	} {
 		t.Run(tc.method+" "+tc.path+tc.body, func(t *testing.T) {
 			response := apitest.Send(t, server, tc.method, "/api/v1"+tc.path, tc.token, "application/json", strings.NewReader(tc.body), tc.want)
@@ -156,31 +132,39 @@ func TestValidationAndAuthorization(t *testing.T) {
 			}
 		})
 	}
-	for _, tc := range []struct {
-		name, path, token string
-		files             []string
-		want              int
-	}{
-		{"wrong owner", "bob", "alice-token", []string{"%PDF-1.7"}, 403},
-		{"invalid document", "alice", "alice-token", []string{"%PDF-1.7", "unsupported"}, 400},
-		{"oversized document", "alice", "alice-token", []string{strings.Repeat("x", application.MaxDocumentSize+1)}, 400},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			contentType, body := apitest.ApplicationForm(t, tc.files...)
-			apitest.Send(t, server, "PUT", "/api/v1/applications?userId="+tc.path, tc.token, contentType, body, tc.want)
-			if len(objects) != 0 {
-				t.Fatalf("invalid request left objects in storage: %d", len(objects))
-			}
-		})
+	const payload = `{"revision":"","achievements":[{"categoryCode":"1005","description":"","links":[],"documentIds":[],"fileCount":1}]}`
+	apitest.PutDraft(t, server, "alice-token", payload, 400, apitest.Evidence{Name: "test.pdf", Body: strings.Repeat("x", application.MaxDocumentSize+1)})
+	if len(objects) != 0 {
+		t.Fatal("oversized document left objects in storage")
 	}
 }
 
-func TestCreateRollsBackWhenDocumentMetadataCannotBeSaved(t *testing.T) {
+func TestRemovedApplicationEndpoints(t *testing.T) {
+	server, _, _ := apitest.NewServer(t, "../../migrations")
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{"PUT", "/applications?userId=alice", 405},
+		{"PATCH", "/applications/1?userId=alice", 405},
+		{"GET", "/applications/1/documents/1", 404},
+	} {
+		req := httptest.NewRequest(tc.method, "/api/v1"+tc.path, nil)
+		req.Header.Set("Authorization", "Bearer alice-token")
+		res := httptest.NewRecorder()
+		server.ServeHTTP(res, req)
+		if res.Code != tc.want {
+			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, res.Code, tc.want)
+		}
+	}
+}
+
+func TestSaveDraftRollsBackWhenDocumentMetadataCannotBeSaved(t *testing.T) {
 	server, db, objects := apitest.NewServer(t, "../../migrations")
-	apitest.ExecSQL(t, db, `CREATE TRIGGER reject_document BEFORE INSERT ON application_documents
+	apitest.ExecSQL(t, db, `CREATE TRIGGER reject_document BEFORE INSERT ON achievement_documents
 		BEGIN SELECT RAISE(ABORT, 'test write failure'); END`)
-	contentType, body := apitest.ApplicationForm(t, "%PDF-1.7")
-	response := apitest.Send(t, server, "PUT", "/api/v1/applications?userId=alice", "alice-token", contentType, body, 500)
+	const payload = `{"revision":"","achievements":[{"categoryCode":"1005","description":"","links":[],"documentIds":[],"fileCount":1}]}`
+	response := apitest.PutDraft(t, server, "alice-token", payload, 500, apitest.Evidence{Name: "file.pdf", Body: "%PDF-1.7"})
 	if got := apitest.Decode[generated.Error](t, response).Message; got != "Внутренняя ошибка сервера" {
 		t.Fatalf("unexpected internal error response: %q", got)
 	}
@@ -196,7 +180,7 @@ func TestCreateRollsBackWhenDocumentMetadataCannotBeSaved(t *testing.T) {
 func checkObject(t *testing.T, db *sql.DB, objects apitest.Objects, filename, content, contentType string) {
 	t.Helper()
 	var key, storedType string
-	if err := db.QueryRow("SELECT object_key, content_type FROM application_documents WHERE original_name = ?", filename).Scan(&key, &storedType); err != nil {
+	if err := db.QueryRow("SELECT object_key, content_type FROM achievement_documents WHERE original_name = ?", filename).Scan(&key, &storedType); err != nil {
 		t.Fatal(err)
 	}
 	if storedType != contentType {
@@ -278,10 +262,9 @@ func TestRegistrationRollsBackWhenProfileCannotBeSaved(t *testing.T) {
 
 func TestAdminApplicationStatusWorkflow(t *testing.T) {
 	server, db, _ := apitest.NewServer(t, "../../migrations")
-	contentType, body := apitest.ApplicationForm(t, "%PDF-1.7\n")
-	first := apitest.Decode[generated.Application](t, apitest.Send(t, server, "PUT", "/api/v1/applications?userId=alice", "alice-token", contentType, body, http.StatusOK))
-	contentType, body = apitest.ApplicationForm(t)
-	second := apitest.Decode[generated.Application](t, apitest.Send(t, server, "PUT", "/api/v1/applications?userId=alice", "alice-token", contentType, body, http.StatusOK))
+	draft := apitest.DraftWithDocument(t, server)
+	first := apitest.Decode[generated.Application](t, apitest.SubmitDraft(t, server, "alice-token", draft.Revision, 200))
+	second := apitest.SubmitWithLink(t, server, "alice-token")
 
 	firstPath := fmt.Sprintf("/api/v1/admin/applications/%d/status", first.ID)
 	secondPath := fmt.Sprintf("/api/v1/admin/applications/%d/status", second.ID)
@@ -290,7 +273,7 @@ func TestAdminApplicationStatusWorkflow(t *testing.T) {
 	onWork := apitest.Decode[generated.Application](t, apitest.Send(t, server, "PATCH", firstPath, "admin-token",
 		"application/json", strings.NewReader(`{"status":"on_work"}`), http.StatusOK))
 	if onWork.ID != first.ID || onWork.Status != generated.ApplicationStatusOnWork ||
-		onWork.Department != "Кафедра 1" || len(onWork.Documents) != 1 ||
+		onWork.Department != "Кафедра 1" || len(onWork.Achievements[0].Documents) != 1 ||
 		!onWork.Story[1].Done || onWork.Story[2].Done {
 		t.Fatalf("unexpected on_work response: %+v", onWork)
 	}
@@ -342,8 +325,7 @@ func TestAdminApplicationStatusWorkflow(t *testing.T) {
 
 func TestAdminApplicationStatusAuthorizationAndValidation(t *testing.T) {
 	server, _, _ := apitest.NewServer(t, "../../migrations")
-	contentType, body := apitest.ApplicationForm(t)
-	created := apitest.Decode[generated.Application](t, apitest.Send(t, server, "PUT", "/api/v1/applications?userId=alice", "alice-token", contentType, body, http.StatusOK))
+	created := apitest.SubmitWithLink(t, server, "alice-token")
 	path := fmt.Sprintf("/admin/applications/%d/status", created.ID)
 
 	for _, tc := range []struct {

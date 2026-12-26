@@ -43,22 +43,8 @@ func encodePatchAdminApplicationStatusRequest(
 	return nil
 }
 
-func encodePatchApplicationRequest(
-	req *ApplicationPatch,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
 func encodePutApplicationRequest(
-	req *ApplicationCreateMultipart,
+	req *DraftFormMultipart,
 	r *http.Request,
 ) error {
 	const contentType = "multipart/form-data"
@@ -66,33 +52,55 @@ func encodePutApplicationRequest(
 
 	q := uri.NewFormEncoder(map[string]string{})
 	{
-		// Encode "title" form field.
+		// Encode "payload" form field.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "title",
+			Name:    "payload",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(request.Title); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
+			return e.EncodeValue(conv.StringToString(request.Payload))
 		}); err != nil {
 			return errors.Wrap(err, "encode query")
 		}
 	}
+	body, boundary := ht.CreateMultipartBody(func(w *multipart.Writer) error {
+		if err := func() error {
+			for idx, val := range request.Documents {
+				if err := val.WriteMultipart("documents", w); err != nil {
+					return errors.Wrapf(err, "file [%d]", idx)
+				}
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrap(err, "write \"documents\"")
+		}
+		if err := q.WriteMultipart(w); err != nil {
+			return errors.Wrap(err, "write multipart")
+		}
+		return nil
+	})
+	ht.SetCloserBody(r, body, mime.FormatMediaType(contentType, map[string]string{"boundary": boundary}))
+	return nil
+}
+
+func encodePutApplicationDraftRequest(
+	req *DraftFormMultipart,
+	r *http.Request,
+) error {
+	const contentType = "multipart/form-data"
+	request := req
+
+	q := uri.NewFormEncoder(map[string]string{})
 	{
-		// Encode "summary" form field.
+		// Encode "payload" form field.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "summary",
+			Name:    "payload",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if unwrapped := string(request.Summary); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
+			return e.EncodeValue(conv.StringToString(request.Payload))
 		}); err != nil {
 			return errors.Wrap(err, "encode query")
 		}
@@ -140,6 +148,20 @@ func encodePutAvatarRequest(
 
 func encodeRegisterRequest(
 	req *RegisterRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeSubmitApplicationDraftRequest(
+	req *DraftSubmission,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

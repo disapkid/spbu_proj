@@ -22,9 +22,10 @@ func (h GetApplicationListHandler) GetApplicationList(ctx context.Context, param
 		return nil, err
 	}
 	userID, _ := params.UserId.Get()
-	applications, err := h.getApplicationList(ctx, request.AuthenticatedUser(ctx), userID, applicationFilter(params.Filter))
+	actor := request.AuthenticatedUser(ctx)
+	applications, err := h.getApplicationList(ctx, actor, userID, applicationFilter(params.Filter))
 	if err != nil {
 		return nil, err
 	}
-	return applicationList(applications), nil
+	return applicationList(applications, actor.Role), nil
 }

@@ -3,26 +3,26 @@ import { getElement } from "./dom.js";
 export function attachmentField(id: string, label: string, accept: string, multiple = false): string {
   const hint = multiple ? "Перетащите файлы сюда" : "Перетащите файл сюда";
   return `<fieldset class="attachment-field" id="${id}">
-    <legend>${label}</legend>
+    <legend id="${id}-label">${label}</legend>
     <div class="drop-zone" id="${id}-zone">
       <p id="${id}-hint">${hint}</p>
       <button class="pill pill-outline pill-sm" id="${id}-choose" type="button" aria-describedby="${id}-hint">
         ${multiple ? "Выбрать файлы" : "Выбрать файл"}
       </button>
-      <input id="${id}-input" type="file" accept="${accept}" ${multiple ? "multiple" : ""} hidden>
+      <input id="${id}-input" type="file" aria-labelledby="${id}-label" accept="${accept}" ${multiple ? "multiple" : ""} hidden>
     </div>
     <ul class="attachment-list" id="${id}-list" aria-live="polite"></ul>
   </fieldset>`;
 }
 
-export function mountAttachmentField(id: string) {
+export function mountAttachmentField(id: string, initial: readonly File[] = [], onChange?: (files: File[]) => void) {
   const field = getElement(id, HTMLFieldSetElement);
   const zone = getElement(id + "-zone", HTMLDivElement);
   const input = getElement(id + "-input", HTMLInputElement);
   const chooseButton = getElement(id + "-choose", HTMLButtonElement);
   const list = getElement(id + "-list", HTMLUListElement);
 
-  let files: File[] = [];
+  let files = [...initial];
   let dragDepth = 0;
 
   function render(): void {
@@ -38,6 +38,7 @@ export function mountAttachmentField(id: string) {
       remove.setAttribute("aria-label", `Удалить файл ${file.name}`);
       remove.addEventListener("click", () => {
         files.splice(index, 1);
+        onChange?.([...files]);
         render();
         chooseButton.focus();
       });
@@ -51,6 +52,7 @@ export function mountAttachmentField(id: string) {
     if (field.disabled || selection.length === 0) return;
     if (input.multiple) files.push(...selection);
     else files = [selection[0]];
+    onChange?.([...files]);
     render();
   }
 
@@ -59,6 +61,7 @@ export function mountAttachmentField(id: string) {
     zone.classList.remove("is-dragging");
   }
 
+  render();
   chooseButton.addEventListener("click", () => input.click());
   input.addEventListener("change", () => {
     if (input.files) select(input.files);
